@@ -59,10 +59,10 @@ commercetools:
 product:
   catalog:
     url: https://website-pricing-service.prices.cimpress.io/
-  bes-service: https://bes.products.cimpress.io
   product-service: https://api.products.cimpress.io
   selector: https://selector-api.products.cimpress.io/
   configuration-service: https://merchant-data-orchestration.products.cimpress.io
+  orchestration-service: https://merchant-orchestration-api.products.cimpress.io/
 ecommerce:
   delivery:
     options: https://ecommerce-delivery-options.deliverability.cimpress.io

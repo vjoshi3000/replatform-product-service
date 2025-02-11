@@ -9,6 +9,7 @@ import com.tradeprint.product.service.clients.retrofit.CommercetoolsOauthClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulGraphqlClient;
 import com.tradeprint.product.service.clients.retrofit.EcommerceDeliveryOptionClient;
 import com.tradeprint.product.service.clients.retrofit.ProductConfigurationClient;
+import com.tradeprint.product.service.clients.retrofit.ProductOrchestartionClient;
 import com.tradeprint.product.service.clients.retrofit.ProductSelectorApiClient;
 import com.tradeprint.product.service.clients.retrofit.WebsitePricingServiceClient;
 import com.tradeprint.product.service.interceptors.CoreAuthInterceptor;
@@ -201,6 +202,30 @@ public class RetrofitConfiguration {
 
     return retrofit.create(ContentfulGraphqlClient.class);
   }
+
+  @Bean
+  ProductOrchestartionClient provideProductOrchestrationClient(
+          CoreAuthInterceptor authInterceptor,
+          ObjectMapper mapper,
+          @Value("${product.orchestration-service}") String productOrchestrationBaseUrl) {
+
+    OkHttpClient httpClient =
+            new OkHttpClient.Builder()
+                    .addInterceptor(authInterceptor)
+                    .addInterceptor(interceptor)
+                    .readTimeout(30, TimeUnit.SECONDS)
+                    .build();
+
+    Retrofit retrofit =
+            new Retrofit.Builder()
+                    .baseUrl(productOrchestrationBaseUrl)
+                    .addConverterFactory(JacksonConverterFactory.create(mapper))
+                    .client(httpClient)
+                    .build();
+
+    return retrofit.create(ProductOrchestartionClient.class);
+  }
+
 
   /**
    * Creates an {@link ObjectMapper} bean with specific configuration for JSON processing. Disables

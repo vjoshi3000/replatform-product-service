@@ -1,0 +1,202 @@
+image: tradeprintdevops/java17-gradle8-awscli
+# Base configuration that can be extended
+.base_config:
+  cache: []  # Override cache configuration to be empty
+  variables:
+    DOCKER_HOST: tcp://docker:2375/
+    DOCKER_TLS_CERTDIR: ""
+    AWS_REGION: eu-west-2
+    ECR_REGISTRY: 008341436020.dkr.ecr.eu-west-2.amazonaws.com
+    ECR_REPOSITORY: tp-replatform-be-develop
+    DOMAIN_OWNER: "008341436020"
+# Common functions
+.functions: &functions |
+  function setup_aws_tools() {
+    curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+    apt install unzip
+    unzip awscliv2.zip
+    ./aws/install
+  }
+  function setup_kubectl() {
+    curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+    chmod +x kubectl
+    mv kubectl /usr/local/bin/
+  }
+  function setup_argocd() {
+    curl -sSL -o argocd https://github.com/argoproj/argo-cd/releases/download/v2.13.1/argocd-linux-amd64
+    chmod +x argocd
+    mv argocd /usr/local/bin/
+  }
+  function generate_docker_tag() {
+    echo "${CI_COMMIT_SHORT_SHA:0:-1}-$(date +%Y%m%d%H)"
+  }
+.deploy_base:
+  image: tradeprint/maven-java17-ant-awscli
+  extends: .base_config
+  variables:
+    GIT_USER_EMAIL: "gitlab@tradeprint.co.uk"
+    GIT_USER_NAME: "Gitlab Pipeline"
+  before_script:
+    - *functions
+    - setup_aws_tools
+    - setup_kubectl
+    - setup_argocd
+    - git config --global user.email "$GIT_USER_EMAIL"
+    - git config --global user.name "$GIT_USER_NAME"
+.deploy_base_product:
+  extends: .deploy_base
+  script:
+    - DOCKERTAG=${DOCKERTAG:-$(cat dockertag.txt)}
+    - aws eks --region $AWS_REGION update-kubeconfig --name $EKS_CLUSTER
+    - argocd login $ARGOCD_SERVER --username admin --password $ARGOCD_PASS --insecure
+    - git clone -b $GIT_BRANCH https://gitlab3000:$CD_GITLAB_TOKEN@gitlab.com/Tradeprint/replatform/infrastructure/argocd-pipelines.git
+    - cd argocd-pipelines/replatform-backend-$APP_ENV-product-new-service
+
+    # Implement blue-green deployment
+    - |
+      current_dep=$(kubectl describe service $SERVICE_NAME -n backend | grep "Selector:" | awk '{print $2}' | cut -d'=' -f2 | cut -d'-' -f1)
+      inactive_dep=$([ "$current_dep" == "blue" ] && echo "green" || echo "blue")
+      
+      # Update inactive deployment
+      sed -i "/- name: ${inactive_dep}-$ENV-backend/{n;s|image:.*|image: $ECR_REGISTRY/$ECR_REPOSITORY:$CI_COMMIT_REF_NAME-product-$DOCKERTAG|}" deployment.yaml
+      git add . && git commit -m "Update deployment image for ${current_dep} environment" && git push origin $GIT_BRANCH -o ci.skip
+      
+      # Sync and scale
+      argocd app sync replatform-backend-$APP_ENV-product-new-service
+      kubectl -n backend scale deployment.apps/${inactive_dep}-$ENV-backend-product-new-deployment --replicas=1
+      
+      # Wait for healthy status and switch traffic
+      while true; do
+        if [[ $(argocd app get replatform-backend-$APP_ENV-product-new-service | awk '/Health Status:/ {print $3}') == "Healthy" ]]; then
+          sed -i "s/${current_dep}/${inactive_dep}/" service.yaml hpa_backend.yaml
+          git add . && git commit -m "Updated service to ${inactive_dep}" && git push origin $GIT_BRANCH -o ci.skip
+          argocd app sync replatform-backend-$APP_ENV-product-new-service
+          kubectl -n backend scale deployment.apps/${current_dep}-$ENV-backend-product-new-deployment --replicas=0
+          break
+        fi
+        sleep 5
+      done
+stages:
+  - release
+  - build
+  - artifact
+  - qadeploy
+  - stagedeploy
+  - proddeploy
+
+release-branch:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "main"'
+  script:
+    - export VERSION=$(cat version)
+    - release-cli create --name $VERSION-$CI_PIPELINE_IID --description "Auto release from main" --tag-name $VERSION-$CI_PIPELINE_IID --ref $CI_COMMIT_SHA
+
+# Building Gradle
+build_product_service:
+  stage: build
+  before_script:
+    - echo $artifactoryUser > jfrog.properties
+    - echo $artifactoryPassword >> jfrog.properties
+    - mkdir ~/.gradle
+    - cp jfrog.properties ~/.gradle/gradle.properties
+  script:
+    - ./gradlew clean build
+
+# Generating Artifact as Docker Image and Pushing it to AWS ECR
+create_docker_image:
+  image: tradeprint/docker-awscli-python:latest
+  extends: .base_config
+  stage: artifact
+  services: 
+    - docker:dind
+  before_script:
+    # Providing jfrog artifactory properties to buid
+    - echo $artifactoryUser > jfrog.properties
+    - echo $artifactoryPassword >> jfrog.properties
+    - apk add --no-cache jq
+  script:
+    - DOCKERTAG="${CI_COMMIT_SHORT_SHA:0:-1}-$(date +%Y%m%d%H)"
+    # build docker image with providing environment variables as arguments
+    - docker build --progress=plain --build-arg client_id="$CLIENT_ID" --build-arg client_secret="$CLIENT_SECRET" --build-arg clientId="$CLIENTID" --build-arg clientSecret="$CLIENTSECRET" -t product-service .
+    # Skip for feature branches
+    - |
+      if [[ "$CI_COMMIT_REF_NAME" != "main" && "$CI_COMMIT_REF_NAME" != "pipeline-creation" && ! "$CI_COMMIT_REF_NAME" =~ ^hotfix && "$CI_COMMIT_REF_NAME" != "ECN-2977" ]]; then
+        echo "Non-main/develop branch detected. Skipping docker push."
+        exit 0
+      fi
+    # Tag docker image
+    - docker tag product-service:latest $ECR_REGISTRY/$ECR_REPOSITORY:$CI_COMMIT_REF_NAME-product-$DOCKERTAG
+    # Fetching AWS ECR login token
+    - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY
+    # Pushing image to AWS ECR
+    - docker push $ECR_REGISTRY/$ECR_REPOSITORY:$CI_COMMIT_REF_NAME-product-$DOCKERTAG
+    - echo $DOCKERTAG > dockertag.txt
+  artifacts:
+    paths:
+      - dockertag.txt
+
+# Deploy QA Environment
+qa_deploy_product:
+  stage: qadeploy
+  extends: .deploy_base_product
+  dependencies:
+    - create_docker_image
+  variables:
+    EKS_CLUSTER: replatform-qa
+    ARGOCD_SERVER: argocd.qa-replatform.tradeprint.co.uk
+    GIT_BRANCH: develop
+    APP_ENV: qa
+    SERVICE_NAME: qa-backend-product-service-new
+    ENV: qa
+
+  rules:
+      - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == "ECN-2977"'
+        when: manual
+      - if: '$DOCKERTAG && $CI_COMMIT_REF_NAME == "main"'
+        when: always
+
+# Deploy Stage Environment
+stage_deploy_product:
+  stage: stagedeploy
+  extends: .deploy_base_product
+  dependencies:
+    - create_docker_image
+  variables:
+    EKS_CLUSTER: replatform-stage
+    ARGOCD_SERVER: argocd.stage-replatform.tradeprint.co.uk
+    GIT_BRANCH: stage
+    APP_ENV: stage
+    SERVICE_NAME: stage-backend-product-service-new
+    ENV: stage
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == "ECN-2977"'
+      when: manual
+    - if: '$DOCKERTAG && $CI_COMMIT_REF_NAME == "main"'
+      when: manual
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME =~ /^hotfix/'
+      when: manual
+
+# Deploy Prod Environment
+prod_deploy_product:
+  stage: proddeploy
+  extends: .deploy_base_product
+  dependencies:
+    - create_docker_image
+  variables:
+    EKS_CLUSTER: replatform-prod
+    ARGOCD_SERVER: argocd.replatform.tradeprint.co.uk
+    GIT_BRANCH: main
+    APP_ENV: prod
+    SERVICE_NAME: prod-backend-product-service-new
+    ENV: prod
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == "ECN-2977"'
+      when: manual
+    - if: '$DOCKERTAG && $CI_COMMIT_REF_NAME == "main"'
+      when: manual
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME =~ /^hotfix/'
+      when: manual

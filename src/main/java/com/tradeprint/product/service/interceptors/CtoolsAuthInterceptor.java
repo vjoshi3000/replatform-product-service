@@ -1,0 +1,135 @@
+package com.tradeprint.product.service.interceptors;
+
+import com.tradeprint.product.service.clients.retrofit.CommercetoolsOauthClient;
+import com.tradeprint.product.service.models.auth.CommercetoolsAuthToken;
+import com.tradeprint.product.service.models.config.TenantConfiguration;
+import com.tradeprint.product.service.services.configuration.TenantConfigurationService;
+import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.util.Base64;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
+import okhttp3.HttpUrl;
+import okhttp3.Interceptor;
+import okhttp3.Request;
+import okhttp3.Response;
+import org.apache.commons.lang3.StringUtils;
+import org.cache2k.Cache;
+import org.springframework.stereotype.Service;
+
+/**
+ * Interceptor for adding Commercetool authorization headers to outgoing requests. It retrieves the
+ * Commercetool token from in memory Cache based on the tenant extracted from the request URL.
+ */
+@Service
+@RequiredArgsConstructor
+public class CtoolsAuthInterceptor implements Interceptor {
+
+  private static final String AUTHORIZATION = "Authorization";
+  private final Cache<String, String> tenantCommercetoolTokenCache;
+  private final TenantConfigurationService tenantConfigurationService;
+  private final CommercetoolsOauthClient commercetoolsOauthClient;
+
+  /**
+   * Intercepts the request and adds Commercetool authorization header with the token retrieved from
+   * AWS Secrets Manager.
+   *
+   * @param chain The interceptor chain.
+   * @return The response from the intercepted request.
+   * @throws IOException If an I/O exception occurs.
+   */
+  @Override
+  public Response intercept(Chain chain) throws IOException {
+    Request request = chain.request();
+    String originalUrl = request.url().toString();
+
+    // Extract the tenant information from the URL
+    String tenant = extractTenantFromUrl(originalUrl);
+
+    // Create New URL with ctoolsProjectKey as Tenant Value
+    TenantConfiguration tenantConfiguration =
+        tenantConfigurationService.getTenantConfiguration(tenant);
+    HttpUrl newUrl =
+        request
+            .url()
+            .newBuilder()
+            .setPathSegment(1, tenantConfiguration.getCtoolsProjectKey())
+            .build();
+
+    // Get the commercetool token, either from the cache or by requesting a new one
+    String commercetoolToken = tenantCommercetoolTokenCache.get(tenant);
+    if (StringUtils.isEmpty(commercetoolToken)) {
+      commercetoolToken = getNewCommercetoolToken(tenant);
+    }
+
+    // Build the request with the correct URL and authorization token
+    Request newRequest =
+        request
+            .newBuilder()
+            .addHeader(AUTHORIZATION, "Bearer " + commercetoolToken)
+            .url(newUrl.toString())
+            .build();
+
+    // Proceed with the new request
+    Response response = chain.proceed(newRequest);
+
+    // If unauthorized, try to get a new token and retry the request
+    boolean unauthorized = response.code() == HttpURLConnection.HTTP_UNAUTHORIZED;
+    if (unauthorized) {
+      // Retry with a new token
+      commercetoolToken = getNewCommercetoolToken(tenant);
+      newRequest =
+          request
+              .newBuilder()
+              .addHeader(AUTHORIZATION, "Bearer " + commercetoolToken)
+              .url(newUrl.toString())
+              .build();
+      response = chain.proceed(newRequest);
+    }
+
+    return response;
+  }
+
+  /**
+   * Retrieves the Commercetool token from AWS Secrets Manager for the specified tenant.
+   *
+   * @param tenant The tenant identifier.
+   * @return The Commercetool token.
+   */
+  public String getNewCommercetoolToken(String tenant) throws IOException {
+    String clientId = tenantConfigurationService.getTenantConfiguration(tenant).getCtoolsClientId();
+    String clientSecret =
+        tenantConfigurationService.getTenantConfiguration(tenant).getCtoolsSecret();
+    String credentials = clientId + ":" + clientSecret;
+    String base64EncodedCredentials = Base64.getEncoder().encodeToString(credentials.getBytes());
+    String authorizationHeader = "Basic " + base64EncodedCredentials;
+
+    CommercetoolsAuthToken response =
+        commercetoolsOauthClient
+            .getCtoolsAuthToken("client_credentials", authorizationHeader)
+            .execute()
+            .body();
+    String commercetoolsAuthToken = response.getAccessToken();
+    tenantCommercetoolTokenCache.put(tenant, commercetoolsAuthToken);
+    return commercetoolsAuthToken;
+  }
+
+  /**
+   * Extracts the tenant identifier from the URL.
+   *
+   * @param url The request URL.
+   * @return The extracted tenant identifier.
+   */
+  private String extractTenantFromUrl(String url) {
+    // Use a regular expression to extract the tenant from the URL
+    Pattern pattern = Pattern.compile("https://[^/]+/([^/]+)/");
+    Matcher matcher = pattern.matcher(url);
+
+    if (matcher.find()) {
+      return matcher.group(1);
+    } else {
+      return "default"; // Default tenant if not found in the URL
+    }
+  }
+}

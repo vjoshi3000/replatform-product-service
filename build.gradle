@@ -1,0 +1,123 @@
+plugins {
+	id "java"
+	id 'jacoco'
+	id 'checkstyle'
+	id 'com.diffplug.spotless' version '7.0.2'
+	id "org.springframework.boot" version "3.1.0"
+	id "io.spring.dependency-management" version "1.0.11.RELEASE"
+}
+
+group = 'com.tradeprint'
+version = '0.0.1-SNAPSHOT'
+
+ext {
+	versions = [
+			retrofit: "2.9.0",
+			okhttp3: "4.12.0",
+			springdoc_openapi_ui: "2.6.0",
+			cimpress_authentication : "2.0.0",
+			cache2k: "1.6.0.Final",
+			javax_validation: "2.0.1.Final",
+			logback: "2.3.2",
+			commons_text: "1.10.0",
+			secretsmanager: "2.26.21",
+			modelmapper: "3.0.0"
+	]
+}
+
+bootJar {
+	archiveFileName = "${archiveBaseName.get()}.${archiveExtension.get()}"
+}
+
+configurations {
+	compileOnly {
+		extendsFrom annotationProcessor
+	}
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(17)
+	}
+}
+
+repositories {
+	mavenLocal()
+	mavenCentral()
+	maven {
+		url "https://artifactory.cimpress.io/artifactory/mvn-release-local"
+		credentials {
+			username "$artifactoryUser"
+			password "$artifactoryPassword"
+		}
+	}
+}
+
+dependencies {
+	// Spring
+	implementation "org.springframework.boot:spring-boot-starter-web"
+	implementation "org.springframework.boot:spring-boot-starter-actuator"
+	implementation "org.springframework.boot:spring-boot-starter-validation"
+	implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${versions.springdoc_openapi_ui}"
+	implementation "org.springframework.boot:spring-boot-configuration-processor"
+
+
+	// Security
+	implementation "org.springframework.boot:spring-boot-starter-oauth2-resource-server"
+	implementation "org.springframework.boot:spring-boot-starter-security"
+	implementation "io.cimpress.oauth:spring-security-autoconfigure:${versions.cimpress_authentication}"
+
+	// Aws dependency
+	implementation "software.amazon.awssdk:secretsmanager:${versions.secretsmanager}"
+
+	// Lombok
+	compileOnly "org.projectlombok:lombok"
+	annotationProcessor "org.projectlombok:lombok"
+
+	// Cache
+	implementation "org.cache2k:cache2k-api:${versions.cache2k}"
+	runtimeOnly "org.cache2k:cache2k-core:${versions.cache2k}"
+
+	//  Algolia
+	implementation 'com.algolia:algoliasearch:4.2.4'
+
+	// Retrofit2
+	implementation("com.squareup.retrofit2:retrofit:${versions.retrofit}")
+	implementation "com.squareup.retrofit2:converter-jackson:${versions.retrofit}"
+	implementation 'org.json:json:20210307'
+
+	// Test
+	testImplementation "org.springframework.boot:spring-boot-starter-test"
+	testImplementation "org.springframework.security:spring-security-test"
+}
+
+tasks.named("test") {
+	useJUnitPlatform()
+	testLogging {
+		afterSuite { desc, result ->
+			if (!desc.parent) {
+				println "Results: ${result.resultType} (${result.testCount} tests," +
+						" ${result.successfulTestCount} successes, ${result.failedTestCount} failures," +
+						" ${result.skippedTestCount} skipped)"
+			}
+		}
+	}
+}
+
+checkstyle {
+	toolVersion = '10.12.4'
+	config = rootProject.resources.text.fromFile('config/checkstyle/checkstyle.xml')
+}
+
+spotless {
+	java {
+		googleJavaFormat('1.12.0')
+	}
+}
+
+// Ensure CheckStyle runs before the build task
+tasks.check.dependsOn(tasks.checkstyleMain, tasks.checkstyleTest)
+
+// Ensure Spotless applies formatting before CheckStyle runs
+tasks.checkstyleMain.mustRunAfter(tasks.spotlessApply)
+tasks.checkstyleTest.mustRunAfter(tasks.spotlessApply)

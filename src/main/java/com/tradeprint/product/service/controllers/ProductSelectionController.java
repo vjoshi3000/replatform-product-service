@@ -1,0 +1,52 @@
+package com.tradeprint.product.service.controllers;
+
+import com.tradeprint.product.service.models.product.selection.ProductSelectorRequest;
+import com.tradeprint.product.service.models.product.selection.ProductSelectorResponse;
+import com.tradeprint.product.service.services.selection.ProductSelectionService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import jakarta.validation.Valid;
+import java.io.IOException;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/v0")
+@Slf4j
+public class ProductSelectionController {
+
+  // TODO: Please Ignore this file. This will soon be deprecated as FE will no longer use this
+  // Endpoint.
+  private final ProductSelectionService productSelectionService;
+
+  public ProductSelectionController(ProductSelectionService productSelectionService) {
+    this.productSelectionService = productSelectionService;
+  }
+
+  @Operation(
+      summary = "Endpoint to verify Attribute Selection",
+      description =
+          "The Api validates user selection and sends response based on validation status",
+      tags = {"Selection"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(responseCode = "200", description = "Selector Response"),
+        @ApiResponse(responseCode = "500", description = "Server error"),
+        @ApiResponse(responseCode = "400", description = "Invalid input")
+      })
+  @PostMapping("/validate/{productId}/versions/{version}")
+  public ProductSelectorResponse validateProductSelection(
+      @PathVariable String productId,
+      @PathVariable String version,
+      @RequestBody @Valid ProductSelectorRequest request)
+      throws IOException {
+    log.info(
+        "Validating product selection for productId: {}, productVersion: {}", productId, version);
+    return productSelectionService.validateProductSelection(productId, version, request);
+  }
+}

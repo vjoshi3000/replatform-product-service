@@ -1,0 +1,78 @@
+spring:
+  profiles:
+    active: '${ACTIVE_PROFILE:local}'
+
+server:
+  servlet:
+    context-path: /
+  error:
+    include-message: ALWAYS
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: 'loggers,health'
+  endpoint:
+    health:
+      enabled: true
+    loggers:
+      enabled: true
+
+logging:
+  level:
+    org:
+      springframework:
+        security: INFO
+        aop:
+          interceptor:
+            PerformanceMonitorInterceptor: TRACE
+
+cimpress:
+  oauth:
+    audience: 'https://api.cimpress.io/'
+    base:
+      url: 'https://oauth.cimpress.io/'
+    grant_type: client_credentials
+    security:
+      ignoredRoutesList: '/swagger-ui,/swagger*,/v3/api-docs,/v3/api-docs,/health,/favicon.ico'
+      ignoredRoutes:
+        - /swagger-ui/**
+        - /v0/pricing
+        - /v0/validate/**
+        - /v0/tenants/{tenant}/index
+        - /swagger*/**
+        - /v3/api-docs/*
+        - /v3/api-docs
+        - /health/**
+        - /favicon.ico
+
+backbone:
+  url: 'https://backbone.abc.cimpress.io'
+
+commercetools:
+  base:
+    url: 'https://api.europe-west1.gcp.commercetools.com/'
+  auth:
+    url: 'https://auth.europe-west1.gcp.commercetools.com/'
+
+product:
+  catalog:
+    url: https://website-pricing-service.prices.cimpress.io/
+  bes-service: https://bes.products.cimpress.io
+  product-service: https://api.products.cimpress.io
+  selector: https://selector-api.products.cimpress.io/
+  configuration-service: https://merchant-data-orchestration.products.cimpress.io
+ecommerce:
+  delivery:
+    options: https://ecommerce-delivery-options.deliverability.cimpress.io
+contentful:
+  graphql:
+    url: https://graphql.contentful.com/
+
+springdoc:
+  swagger-ui:
+    syntaxHighlight:
+      activated: true
+    displayRequestDuration: true
+  pre-loading-enabled: true

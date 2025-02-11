@@ -1,0 +1,6 @@
+cimpress:
+  oauth:
+    security:
+      clientDetails:
+        clientId: w
+        clientSecret: w

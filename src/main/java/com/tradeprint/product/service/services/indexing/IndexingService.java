@@ -1,0 +1,11 @@
+package com.tradeprint.product.service.services.indexing;
+
+import com.tradeprint.product.service.models.index.request.AddIndexRequest;
+import com.tradeprint.product.service.models.index.request.RemoveIndexRequest;
+import com.tradeprint.product.service.models.index.response.IndexServiceResponse;
+
+public interface IndexingService {
+  IndexServiceResponse addIndex(AddIndexRequest request, String tenant);
+
+  IndexServiceResponse removeIndex(RemoveIndexRequest request, String tenant);
+}

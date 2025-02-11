@@ -4,7 +4,9 @@ import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.introspect.VisibilityChecker;
+import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.tradeprint.product.service.clients.retrofit.CimpressOauthClient;
+import com.tradeprint.product.service.clients.retrofit.CommercetoolsClient;
 import com.tradeprint.product.service.clients.retrofit.CommercetoolsOauthClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulGraphqlClient;
 import com.tradeprint.product.service.clients.retrofit.EcommerceDeliveryOptionClient;
@@ -12,8 +14,11 @@ import com.tradeprint.product.service.clients.retrofit.ProductConfigurationClien
 import com.tradeprint.product.service.clients.retrofit.ProductSelectorApiClient;
 import com.tradeprint.product.service.clients.retrofit.WebsitePricingServiceClient;
 import com.tradeprint.product.service.interceptors.CoreAuthInterceptor;
+import com.tradeprint.product.service.interceptors.CtoolsAuthInterceptor;
 import com.tradeprint.product.service.interceptors.OkhttpInterceptor;
 import com.tradeprint.product.service.interceptors.OutgoingRequestCorrelationIdInterceptor;
+import com.tradeprint.product.service.models.commercetools.Category;
+import com.tradeprint.product.service.models.serializer.CategoryArraySerializer;
 import java.util.concurrent.TimeUnit;
 import okhttp3.OkHttpClient;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -87,6 +92,30 @@ public class RetrofitConfiguration {
             .build();
 
     return retrofit.create(CommercetoolsOauthClient.class);
+  }
+
+  @Bean
+  CommercetoolsClient provideCommercetoolsClient(
+      CtoolsAuthInterceptor ctoolsAuthInterceptor,
+      ObjectMapper mapper,
+      @Value("${commercetools.base.url}") String ctoolsUrl) {
+
+    OkHttpClient httpClient =
+        new OkHttpClient.Builder()
+            .addInterceptor(correlationIdInterceptor)
+            .addInterceptor(ctoolsAuthInterceptor)
+            .addInterceptor(this.interceptor)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build();
+
+    Retrofit retrofit =
+        new Retrofit.Builder()
+            .baseUrl(ctoolsUrl)
+            .addConverterFactory(JacksonConverterFactory.create(mapper))
+            .client(httpClient)
+            .build();
+
+    return retrofit.create(CommercetoolsClient.class);
   }
 
   @Bean
@@ -214,6 +243,12 @@ public class RetrofitConfiguration {
     mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     mapper.setVisibility(
         VisibilityChecker.Std.defaultInstance().withFieldVisibility(JsonAutoDetect.Visibility.ANY));
+
+    SimpleModule module = new SimpleModule(); // Create a module for custom serialization
+    module.addSerializer(
+        Category[].class, new CategoryArraySerializer()); // Register the custom serializer
+    mapper.registerModule(module); // Register the module to the ObjectMapper
+
     return mapper;
   }
 }

@@ -40,6 +40,7 @@ cimpress:
         - /swagger-ui/**
         - /v0/pricing
         - /v0/validate/**
+        - /v0/tenants/{tenant}/categories
         - /v0/tenants/{tenant}/index
         - /swagger*/**
         - /v3/api-docs/*

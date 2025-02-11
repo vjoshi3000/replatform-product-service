@@ -54,7 +54,7 @@ public class CtoolsAuthInterceptor implements Interceptor {
         request
             .url()
             .newBuilder()
-            .setPathSegment(1, tenantConfiguration.getCtoolsProjectKey())
+            .setPathSegment(0, tenantConfiguration.getCtoolsProjectKey())
             .build();
 
     // Get the commercetool token, either from the cache or by requesting a new one

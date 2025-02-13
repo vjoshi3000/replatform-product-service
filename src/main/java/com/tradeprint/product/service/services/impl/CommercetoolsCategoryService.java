@@ -51,7 +51,7 @@ public class CommercetoolsCategoryService implements CategoryService {
         int size = category.getAncestors().size() + 1;
         int i = 0;
         Category[] categoriesWithAncestors = new Category[size];
-        categoriesWithAncestors[i++] = category;
+        categoriesWithAncestors[size - 1] = category; // push this category at last index
         String where =
             "id in (\""
                 + category.getAncestors().stream()
@@ -63,7 +63,14 @@ public class CommercetoolsCategoryService implements CategoryService {
         if (queryResponse.isSuccessful()
             && Objects.nonNull(queryResponse.body())
             && queryResponse.body().getCount() > 0) {
-          for (Category cat : queryResponse.body().getResults()) {
+          List<Category> ancestors = queryResponse.body().getResults();
+          // sort ancestors by length
+          ancestors.sort(
+              Comparator.comparing(
+                  c -> {
+                    return c.getAncestors().size();
+                  }));
+          for (Category cat : ancestors) {
             categoriesWithAncestors[i++] = cat;
           }
         }

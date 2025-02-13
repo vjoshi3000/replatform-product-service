@@ -9,7 +9,7 @@ import java.util.Locale;
 
 public class CategoryArraySerializer extends StdSerializer<Category[]> {
 
-  private static final String CATEGORY = "Category";
+  private static final String CATEGORY = "category";
 
   public CategoryArraySerializer() {
     super(Category[].class);

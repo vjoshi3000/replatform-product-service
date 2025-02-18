@@ -67,8 +67,11 @@ ecommerce:
   delivery:
     options: https://ecommerce-delivery-options.deliverability.cimpress.io
 contentful:
+  base:
+    url: https://api.contentful.com
   graphql:
     url: https://graphql.contentful.com/
+
 
 springdoc:
   swagger-ui:

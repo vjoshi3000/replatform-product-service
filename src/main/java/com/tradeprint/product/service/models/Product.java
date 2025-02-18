@@ -3,8 +3,8 @@ package com.tradeprint.product.service.models;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import lombok.Data;
 import java.util.List;
+import lombok.Data;
 
 @Data
 public class Product {
@@ -19,66 +19,67 @@ public class Product {
   private String status;
   private List<ContextualStatus> contextualStatus;
   private Boolean current;
-}
 
-@Data
-class Owner {
-   private String accountId;
-}
+  @Data
+  class Owner {
+    private String accountId;
+  }
 
-@Data
-class Attribute {
-  private String type;
-  private String key;
-  private List<AttributeValue> values;
-  private List<String> buckets;
-  private String unitOfMeasure;
-}
+  @Data
+  public static class Attribute {
+    private String type;
+    private String key;
+    private List<AttributeValue> values;
+    private List<String> buckets;
+    private String unitOfMeasure;
+  }
 
-@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
-@JsonSubTypes({
+  @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
+  @JsonSubTypes({
     @JsonSubTypes.Type(value = StringLiteralValue.class, name = "stringLiteral"),
     @JsonSubTypes.Type(value = NumberLiteralValue.class, name = "numberLiteral"),
     @JsonSubTypes.Type(value = RangeValue.class, name = "range")
-})
-@Data
-abstract class AttributeValue {
-  private String type;
-}
+  })
+  @Data
+  public abstract static class AttributeValue {
+    private String type;
+    private String numberLiteral;
+  }
 
-@Data
-class StringLiteralValue extends AttributeValue {
-  private String stringLiteral;
-}
+  @Data
+  public static class StringLiteralValue extends AttributeValue {
+    private String stringLiteral;
+  }
 
-@Data
-class NumberLiteralValue extends AttributeValue {
-  private String numberLiteral;
-}
+  @Data
+  public static class NumberLiteralValue extends AttributeValue {
+    private String numberLiteral;
+  }
 
-@Data
-class RangeValue extends AttributeValue {
-  private Range range;
-}
+  @Data
+  public static class RangeValue extends AttributeValue {
+    private Range range;
+  }
 
-@Data
-class Range {
-  private Double minimum;
-  private Double maximum;
-  private Double increment;
-}
+  @Data
+  public static class Range {
+    private Double minimum;
+    private Double maximum;
+    private Double increment;
+  }
 
-@Data
-class ContextualStatus {
-  private Context context;
-  private String status;
-}
+  @Data
+  public static class ContextualStatus {
+    private Context context;
+    private String status;
+  }
 
-@Data
-class Context {
-  @JsonProperty("Merchant")
-  private String merchant;
+  @Data
+  public static class Context {
+    @JsonProperty("Merchant")
+    private String merchant;
 
-  @JsonProperty("Country")
-  private String country;
+    @JsonProperty("Country")
+    private String country;
+  }
 }

@@ -6,12 +6,19 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.tradeprint.product.service.clients.retrofit.ContentfulClient;
 import com.tradeprint.product.service.exceptions.RetrofitResponseCodeHandler;
+import com.tradeprint.product.service.models.ContentfulAttributeEntry;
+import com.tradeprint.product.service.models.ContentfulAttributeValueEntry;
+import com.tradeprint.product.service.models.ContentfulLink;
+import com.tradeprint.product.service.models.ContentfulProductEntry;
 import com.tradeprint.product.service.models.Product;
+
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -51,20 +58,18 @@ public class ContentfulSyncService {
 
       // 3. If version > 1, then fetch the previous version content to copy merchandising fields.
       ObjectNode oldProductContent = null;
-      if (product.getVersion() > 1) {
-        String previousEntryId = generateEntryId(product.getProductId(), product.getVersion() - 1);
-        oldProductContent = fetchEntryAsObject(previousEntryId);
-      }
+
+        oldProductContent = fetchEntryAsObject("q23");
+
 
       // 4. Create new entries for product, its attributes and attribute values.
       //    This method creates all child entries and links them.
-      createNewProductEntry(product, newProductEntryId);
+//      createNewProductEntry(product, newProductEntryId);
 
       // 5. If product is a new version, update new entries with merchandising fields from old
       // version.
-      if (product.getVersion() > 1 && oldProductContent != null) {
         copyMerchandisingFields(product, newProductEntryId);
-      }
+
 
       // 6. Finally, publish the new product entry (and all linked entries are assumed to be
       // published either in createNewProductEntry or via separate publish calls).
@@ -79,7 +84,7 @@ public class ContentfulSyncService {
   }
 
   /** Generates a Contentful entry id based on product id and version. */
-  private String generateEntryId(String productId, int version) {
+  private String generateEntryId(String productId, String version) {
     return productId + "_" + version;
   }
 
@@ -90,104 +95,77 @@ public class ContentfulSyncService {
    */
   private void createNewProductEntry(Product product, String productEntryId) throws Exception {
     // Create product entry model
-    ObjectNode productJson = createProductEntry(product);
+    ContentfulProductEntry productEntry = new ContentfulProductEntry(product);
 
-    // Create attribute entries and link them
-    ObjectNode productFields = (ObjectNode) productJson.get("fields");
-    ObjectNode attributesObject = objectMapper.createObjectNode();
-    ArrayNode attributesArray = attributesObject.putArray("en-GB");
+    // List to hold links for attribute entries.
+    List<ContentfulLink> attributeLinks = new ArrayList<>();
 
     for (Product.Attribute attribute : product.getAttributes()) {
       if (attribute.getBuckets().contains("option")) {
+        // Generate a unique ID for the attribute entry.
+        String attributeEntryId = generateAttributeEntryId(product, attribute);
 
-      String attributeEntryId = generateAttributeEntryId(product,attribute);
-      ObjectNode attributeJson = createAttributeEntry(attribute);
+        // Create the Contentful attribute entry.
+        ContentfulAttributeEntry attributeEntry = new ContentfulAttributeEntry(attribute);
 
-      // Create and link attribute values
-      ObjectNode attributeFields = (ObjectNode) attributeJson.get("fields");
-      ObjectNode valuesObject = objectMapper.createObjectNode();
-      ArrayNode valuesArray = valuesObject.putArray("en-GB");
+        // Create links for attribute value entries.
+        List<ContentfulLink> attributeValueLinks = new ArrayList<>();
 
-      for (Product.AttributeValue value : attribute.getValues()) {
-        String valueEntryId = UUID.randomUUID().toString();
-        ObjectNode valueJson = createAttributeValueEntry(value);
+        for (Product.AttributeValue value : attribute.getValues()) {
+          String valueEntryId = UUID.randomUUID().toString();
+          ContentfulAttributeValueEntry valueEntry = new ContentfulAttributeValueEntry(value);
 
-        // Create Contentful entry for value
-        createContentfulEntry(valueEntryId, "attributeValue", valueJson);
+          // Serialize the attribute value entry to JSON.
+          String valueJson = objectMapper.writeValueAsString(valueEntry);
+          // Create the Contentful entry for the attribute value.
+          createContentfulEntry(valueEntryId, "attributeValue", valueJson);
 
-        // Link value entry
-        ObjectNode valueLink = objectMapper.createObjectNode();
-        valueLink.set("sys", createLinkNode(valueEntryId));
-        valuesArray.add(valueLink);
+          // Link the created attribute value.
+          attributeValueLinks.add(new ContentfulLink(valueEntryId));
+        }
+
+        // Set the list of attribute value links in the attribute entry.
+        attributeEntry.getFields().setAttributeValues(attributeValueLinks);
+
+        // Serialize and create the attribute entry.
+        String attributeJson = objectMapper.writeValueAsString(attributeEntry);
+        createContentfulEntry(attributeEntryId, "attribute", attributeJson);
+
+        // Link the attribute entry to the product.
+        attributeLinks.add(new ContentfulLink(attributeEntryId));
       }
-
-      // Add values array inside "en-GB"
-      attributeFields.set("attributeValues", valuesObject);
-
-      // Create Contentful entry for attribute
-      createContentfulEntry(attributeEntryId, "attribute", attributeJson);
-
-      ObjectNode attrLink = objectMapper.createObjectNode();
-      attrLink.set("sys", createLinkNode(attributeEntryId));
-      attributesArray.add(attrLink);
     }
-  }
 
-    // Add attributes array inside "en-GB"
-    productFields.set("attributes", attributesObject);
+    // Set the list of attribute links in the product entry.
+    productEntry.getFields().setAttributes(attributeLinks);
 
-    // Create Contentful entry for product
+    // Serialize and create the product entry.
+    String productJson = objectMapper.writeValueAsString(productEntry);
     createContentfulEntry(productEntryId, "product", productJson);
   }
 
-  // Helper method to create product JSON structure
-// Helper method to create product JSON structure
-  private ObjectNode createProductEntry(Product product) {
-    ObjectNode productJson = objectMapper.createObjectNode();
-    ObjectNode productFields = productJson.putObject("fields");
+  // Helper method to create a Contentful entry.
+  private void createContentfulEntry(String entryId, String contentType, String jsonPayload)
+          throws Exception {
 
-    addLocalizedField(productFields, "productId", product.getProductId());
-    addLocalizedField(productFields, "productname", product.getName());
-    addLocalizedField(productFields, "version", product.getVersion());
-    addLocalizedField(productFields, "current", product.getCurrent());
-    addLocalizedField(productFields, "status", product.getStatus());
+    RequestBody requestBody =
+            RequestBody.create(MediaType.parse("application/json"), jsonPayload);
 
-    return productJson;
+    Call<ResponseBody> call =
+            contentfulClient.createEntry(
+                    spaceId,
+                    environmentId,
+                    entryId,
+                    authHeader,
+                    contentTypeHeader,
+                    contentType,
+                    requestBody);
+    Response<ResponseBody> response = call.execute();
+    retrofitResponseHandler.throwErrorIfRespnseNotOk(response, "Contentful", null);
   }
 
-  // Helper method to create attribute JSON structure
-  private ObjectNode createAttributeEntry(Product.Attribute attribute) {
-    ObjectNode attributeJson = objectMapper.createObjectNode();
-    ObjectNode attributeFields = attributeJson.putObject("fields");
-
-    ObjectNode attributeName = objectMapper.createObjectNode();
-    attributeName.put("en-GB", attribute.getKey());
-    attributeFields.set("attributeName", attributeName);
-
-    return attributeJson;
-  }
-
-  // Helper method to create attribute value JSON structure
-  private ObjectNode createAttributeValueEntry(Product.AttributeValue value) {
-    ObjectNode valueJson = objectMapper.createObjectNode();
-    ObjectNode valueFields = valueJson.putObject("fields");
-    ObjectNode valueObject = objectMapper.createObjectNode();
-
-    if (value instanceof Product.StringLiteralValue) {
-      valueObject.put("en-GB", ((Product.StringLiteralValue) value).getStringLiteral());
-    } else if (value instanceof Product.NumberLiteralValue) {
-      valueObject.put("en-GB", ((Product.NumberLiteralValue) value).getNumberLiteral());
-    } else if (value instanceof Product.RangeValue) {
-      Product.Range range = ((Product.RangeValue) value).getRange();
-      valueObject.put("en-GB", range.getMinimum() + " - " + range.getMaximum());
-    }
-
-    valueFields.set("attributeValueName", valueObject);
-    return valueJson;
-  }
-
-  // Helper method to generate attribute entry ID
-  private String generateAttributeEntryId(Product product,Product.Attribute attribute) {
+  // Helper method to generate an attribute entry ID.
+  private String generateAttributeEntryId(Product product, Product.Attribute attribute) {
     return product.getProductId() + "_" + product.getVersion() + "_" + UUID.randomUUID().toString();
   }
 
@@ -221,37 +199,31 @@ public class ContentfulSyncService {
 
 
   /**
-   * Copies merchandising fields from the old product version (and its attributes/values) to the
-   * newly created product content.
-   */
-  /**
-   * Updated method to copy all merchandising fields from the old version to the new entries. All
-   * fields are expected to be in the localized format (under "en-GB") and the copy excludes
-   * explicitly set fields.
+   * Copies merchandising fields from the old product entry (and its attribute and attribute value entries)
+   * to the new entry using Contentful's JSON Patch format.
    */
   private void copyMerchandisingFields(Product product, String newProductEntryId) throws Exception {
     // ----- Copy merchandising fields for the product -----
-    Set<String> productExclusions =
-        new HashSet<>(
-            Arrays.asList(
-                "productId", "productname", "version", "current", "status", "attributes"));
-    String oldProductEntryId = generateEntryId(product.getProductId(), product.getVersion() - 1);
+    Set<String> productExclusions = new HashSet<>(
+            Arrays.asList("productId", "productname", "version", "current", "status", "attributes"));
+    String oldProductEntryId = generateEntryId(product.getProductId(), product.getVersion());
     ObjectNode oldProductEntry = fetchEntryAsObject(oldProductEntryId);
     if (oldProductEntry != null && oldProductEntry.has("fields")) {
       ObjectNode oldProductFields = (ObjectNode) oldProductEntry.get("fields");
-      ObjectNode updateProductJson = objectMapper.createObjectNode();
-      ObjectNode updateProductFields = updateProductJson.putObject("fields");
-      copyFieldsFromOldToNew(oldProductFields, updateProductFields, productExclusions);
-      updateContentfulEntry(newProductEntryId, updateProductJson, "product");
+      ArrayNode productPatchOps = buildPatchOperations(oldProductFields, productExclusions);
+
+      // Retrieve current version of the new product entry
+      int newProductVersion = getContentfulEntryVersion(newProductEntryId);
+      patchContentfulEntry(newProductEntryId, productPatchOps, "product", newProductVersion);
     }
 
     // ----- Copy merchandising fields for each attribute -----
     Map<String, ObjectNode> oldAttributesMap = new HashMap<>();
     if (oldProductEntry != null
-        && oldProductEntry.has("fields")
-        && oldProductEntry.get("fields").has("attributes")) {
+            && oldProductEntry.has("fields")
+            && oldProductEntry.get("fields").has("attributes")) {
       ArrayNode oldAttrLinks =
-          (ArrayNode) oldProductEntry.get("fields").get("attributes").get("en-GB");
+              (ArrayNode) oldProductEntry.get("fields").get("attributes").get("en-GB");
       for (JsonNode link : oldAttrLinks) {
         String oldAttrId = link.get("sys").get("id").asText();
         ObjectNode oldAttrEntry = fetchEntryAsObject(oldAttrId);
@@ -265,16 +237,15 @@ public class ContentfulSyncService {
 
     // For each attribute in the new product...
     for (Product.Attribute attribute : product.getAttributes()) {
+      if (attribute.getBuckets().contains("option")) {
       String newAttributeEntryId =
-          product.getProductId() + "_" + product.getVersion() + "_" + attribute.getKey();
+              product.getProductId() + "_" + product.getVersion() + "_" + attribute.getKey();
       if (oldAttributesMap.containsKey(attribute.getKey())) {
         ObjectNode oldAttrEntry = oldAttributesMap.get(attribute.getKey());
         ObjectNode oldAttrFields = (ObjectNode) oldAttrEntry.get("fields");
         Set<String> attrExclusions = new HashSet<>(Arrays.asList("attributeName", "values"));
-        ObjectNode updateAttrJson = objectMapper.createObjectNode();
-        ObjectNode updateAttrFields = updateAttrJson.putObject("fields");
-        copyFieldsFromOldToNew(oldAttrFields, updateAttrFields, attrExclusions);
-        updateContentfulEntry(newAttributeEntryId, updateAttrJson, "attribute");
+        ArrayNode attrPatchOps = buildPatchOperations(oldAttrFields, attrExclusions);
+        patchContentfulEntry(newAttributeEntryId, attrPatchOps, "attribute", 1);
 
         // ----- Copy merchandising fields for each attribute value -----
         Map<String, ObjectNode> oldValuesMap = new HashMap<>();
@@ -285,6 +256,7 @@ public class ContentfulSyncService {
             ObjectNode oldValEntry = fetchEntryAsObject(oldValId);
             if (oldValEntry != null && oldValEntry.has("fields")) {
               ObjectNode oldValFields = (ObjectNode) oldValEntry.get("fields");
+              // Note: the field name might be "valueName" or "attributeValueName" depending on your model
               String valueName = oldValFields.get("valueName").get("en-GB").asText();
               oldValuesMap.put(valueName, oldValEntry);
             }
@@ -307,60 +279,89 @@ public class ContentfulSyncService {
             ObjectNode oldValEntry = oldValuesMap.get(newValueName);
             ObjectNode oldValFields = (ObjectNode) oldValEntry.get("fields");
             Set<String> valueExclusions = new HashSet<>(Collections.singletonList("valueName"));
-            ObjectNode updateValJson = objectMapper.createObjectNode();
-            ObjectNode updateValFields = updateValJson.putObject("fields");
-            copyFieldsFromOldToNew(oldValFields, updateValFields, valueExclusions);
-            updateContentfulEntry(newValueEntryId, updateValJson, "attributeValue");
+            ArrayNode valuePatchOps = buildPatchOperations(oldValFields, valueExclusions);
+            patchContentfulEntry(newValueEntryId, valuePatchOps, "attributeValue", 1);
           }
         }
       }
     }
+    }
   }
 
-  /** Helper method to fetch an entry from Contentful and return it as an ObjectNode. */
+  /**
+   * Helper method that builds an array of JSON Patch operations from the given fields,
+   * excluding any keys in {@code excludedKeys}. Each operation will replace the field value.
+   */
+  private ArrayNode buildPatchOperations(ObjectNode oldFields, Set<String> excludedKeys) {
+    ArrayNode patchOps = objectMapper.createArrayNode();
+    Iterator<String> fieldNames = oldFields.fieldNames();
+    while (fieldNames.hasNext()) {
+      String key = fieldNames.next();
+      if (!excludedKeys.contains(key)) {
+        ObjectNode op = objectMapper.createObjectNode();
+        op.put("op", "replace");
+        // The patch path targets the field (assumes fields are stored under the locale key already)
+        op.put("path", "/fields/" + key);
+        op.set("value", oldFields.get(key));
+        patchOps.add(op);
+      }
+    }
+    return patchOps;
+  }
+
+
+
+  /**
+   * Retrieves the current version of a Contentful entry by fetching it from Contentful.
+   */
+  private int getContentfulEntryVersion(String entryId) throws Exception {
+    ObjectNode entry = fetchEntryAsObject(entryId);
+    if (entry != null && entry.has("sys") && entry.get("sys").has("version")) {
+      return entry.get("sys").get("version").asInt();
+    }
+    throw new RuntimeException("Unable to retrieve version for entry: " + entryId);
+  }
+
+  /**
+   * Patches an existing Contentful entry with the provided JSON Patch operations.
+   * The request includes the current version of the entry via the X-Contentful-Version header.
+   *
+   * Assumes that your contentfulClient has a patchEntry method with the following signature:
+   *   Call<ResponseBody> patchEntry(String spaceId, String environmentId, String entryId,
+   *       String authHeader, String contentTypeHeader, String contentType, int version, RequestBody body);
+   */
+  private void patchContentfulEntry(String entryId, ArrayNode patchOps, String contentType, int version)
+          throws Exception {
+    RequestBody patchBody =
+            RequestBody.create(MediaType.parse("application/json-patch+json"), patchOps.toString());
+    Call<ResponseBody> call =
+            contentfulClient.patchEntry(
+                    spaceId,
+                    environmentId,
+                    entryId,
+                    authHeader,
+                    "application/json-patch+json",
+                    contentType,
+                    version,
+                    patchBody);
+    Response<ResponseBody> response = call.execute();
+    if (!response.isSuccessful()) {
+      throw new RuntimeException("Failed to patch entry: " + entryId);
+    }
+  }
+
+  /**
+   * Helper method to fetch an entry from Contentful and return it as an ObjectNode.
+   * (This method remains the same as your original implementation.)
+   */
   private ObjectNode fetchEntryAsObject(String entryId) throws Exception {
     Call<ResponseBody> call =
-        contentfulClient.fetchEntry(spaceId, environmentId, entryId, authHeader);
+            contentfulClient.fetchEntry(spaceId, environmentId, entryId, authHeader);
     Response<ResponseBody> response = call.execute();
     if (response.isSuccessful() && response.body() != null) {
       return (ObjectNode) objectMapper.readTree(response.body().string());
     }
     return null;
-  }
-
-  /**
-   * Helper method that copies fields from oldFields to newFields, skipping keys in excludedKeys.
-   * Assumes that each field value is already wrapped in an "en-GB" locale.
-   */
-  private void copyFieldsFromOldToNew(
-      ObjectNode oldFields, ObjectNode newFields, Set<String> excludedKeys) {
-    Iterator<String> fieldNames = oldFields.fieldNames();
-    while (fieldNames.hasNext()) {
-      String key = fieldNames.next();
-      if (!excludedKeys.contains(key)) {
-        newFields.set(key, oldFields.get(key));
-      }
-    }
-  }
-
-  /** Helper method to update an existing Contentful entry. */
-  private void updateContentfulEntry(String entryId, ObjectNode updatePayload, String contentType)
-      throws Exception {
-    RequestBody updateBody =
-        RequestBody.create(MediaType.parse("application/json"), updatePayload.toString());
-    Call<ResponseBody> call =
-        contentfulClient.updateEntry(
-            spaceId,
-            environmentId,
-            entryId,
-            authHeader,
-            contentTypeHeader,
-            contentType,
-            updateBody);
-    Response<ResponseBody> response = call.execute();
-    if (!response.isSuccessful()) {
-      throw new RuntimeException("Failed to update entry: " + entryId);
-    }
   }
 
   /** Helper method to publish an entry in Contentful. */
@@ -372,28 +373,5 @@ public class ContentfulSyncService {
       throw new RuntimeException("Failed to publish entry: " + entryId);
     }
   }
-  /** Helper method to create a common link node. */
-  private ObjectNode createLinkNode(String entryId) {
-    ObjectNode sysNode = objectMapper.createObjectNode();
-    sysNode.put("type", "Link");
-    sysNode.put("linkType", "Entry");
-    sysNode.put("id", entryId);
-    return sysNode;
-  }
 
-  /** Helper method to add a field with its value under the "en-GB" locale. */
-  private void addLocalizedField(ObjectNode parent, String fieldName, Object value) {
-    ObjectNode fieldNode = parent.putObject(fieldName);
-    if (value instanceof String) {
-      fieldNode.put("en-GB", (String) value);
-    } else if (value instanceof Integer) {
-      fieldNode.put("en-GB", (Integer) value);
-    } else if (value instanceof Boolean) {
-      fieldNode.put("en-GB", (Boolean) value);
-    } else if (value instanceof Double) {
-      fieldNode.put("en-GB", (Double) value);
-    } else {
-      fieldNode.put("en-GB", String.valueOf(value));
-    }
-  }
 }

@@ -14,6 +14,8 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import okhttp3.MediaType;
 import okhttp3.RequestBody;
@@ -34,7 +36,7 @@ public class ContentfulSyncService {
 
   private final String spaceId = "p0pwpj6x5424";
   private final String environmentId = "dev";
-  private final String authHeader = "Bearer 3jsF_0rBaB9rUN4mqpYWRhoxWLhQzG1hZQ4dPcxg4TA";
+  private final String authHeader = "Bearer CFPAT-HKFS8giHhXvuXWl8fIzdEXrr3EsH5PmdJkWVf07G1MU";
   // Content-Type header for Contentful Management API
   private final String contentTypeHeader = "application/vnd.contentful.management.v1+json";
 
@@ -87,71 +89,106 @@ public class ContentfulSyncService {
    * attribute values) to the product.
    */
   private void createNewProductEntry(Product product, String productEntryId) throws Exception {
-    // Create the main product JSON
+    // Create product entry model
+    ObjectNode productJson = createProductEntry(product);
+
+    // Create attribute entries and link them
+    ObjectNode productFields = (ObjectNode) productJson.get("fields");
+    ObjectNode attributesObject = objectMapper.createObjectNode();
+    ArrayNode attributesArray = attributesObject.putArray("en-GB");
+
+    for (Product.Attribute attribute : product.getAttributes()) {
+      if (attribute.getBuckets().contains("option")) {
+
+      String attributeEntryId = generateAttributeEntryId(product,attribute);
+      ObjectNode attributeJson = createAttributeEntry(attribute);
+
+      // Create and link attribute values
+      ObjectNode attributeFields = (ObjectNode) attributeJson.get("fields");
+      ObjectNode valuesObject = objectMapper.createObjectNode();
+      ArrayNode valuesArray = valuesObject.putArray("en-GB");
+
+      for (Product.AttributeValue value : attribute.getValues()) {
+        String valueEntryId = UUID.randomUUID().toString();
+        ObjectNode valueJson = createAttributeValueEntry(value);
+
+        // Create Contentful entry for value
+        createContentfulEntry(valueEntryId, "attributeValue", valueJson);
+
+        // Link value entry
+        ObjectNode valueLink = objectMapper.createObjectNode();
+        valueLink.set("sys", createLinkNode(valueEntryId));
+        valuesArray.add(valueLink);
+      }
+
+      // Add values array inside "en-GB"
+      attributeFields.set("attributeValues", valuesObject);
+
+      // Create Contentful entry for attribute
+      createContentfulEntry(attributeEntryId, "attribute", attributeJson);
+
+      ObjectNode attrLink = objectMapper.createObjectNode();
+      attrLink.set("sys", createLinkNode(attributeEntryId));
+      attributesArray.add(attrLink);
+    }
+  }
+
+    // Add attributes array inside "en-GB"
+    productFields.set("attributes", attributesObject);
+
+    // Create Contentful entry for product
+    createContentfulEntry(productEntryId, "product", productJson);
+  }
+
+  // Helper method to create product JSON structure
+// Helper method to create product JSON structure
+  private ObjectNode createProductEntry(Product product) {
     ObjectNode productJson = objectMapper.createObjectNode();
     ObjectNode productFields = productJson.putObject("fields");
+
     addLocalizedField(productFields, "productId", product.getProductId());
     addLocalizedField(productFields, "productname", product.getName());
     addLocalizedField(productFields, "version", product.getVersion());
     addLocalizedField(productFields, "current", product.getCurrent());
     addLocalizedField(productFields, "status", product.getStatus());
 
-    // Create array to hold links to attribute entries
-    ArrayNode attributesArray = productFields.putArray("attributes");
+    return productJson;
+  }
 
-    // Iterate through each attribute on the product.
-    for (Product.Attribute attribute : product.getAttributes()) {
-      if (attribute.getBuckets().equals("option")) {}
-      // Generate an entry id for this attribute.
-      String attributeEntryId =
-          product.getProductId() + "_" + product.getVersion() + "_" + attribute.getKey();
+  // Helper method to create attribute JSON structure
+  private ObjectNode createAttributeEntry(Product.Attribute attribute) {
+    ObjectNode attributeJson = objectMapper.createObjectNode();
+    ObjectNode attributeFields = attributeJson.putObject("fields");
 
-      // Create attribute entry JSON
-      ObjectNode attributeJson = objectMapper.createObjectNode();
-      ObjectNode attributeFields = attributeJson.putObject("fields");
-      attributeFields.put("attributeName", attribute.getKey());
+    ObjectNode attributeName = objectMapper.createObjectNode();
+    attributeName.put("en-GB", attribute.getKey());
+    attributeFields.set("attributeName", attributeName);
 
-      ArrayNode valuesArray = attributeFields.putArray("attributeValues");
+    return attributeJson;
+  }
 
-      // For each attribute value create a child entry.
-      for (Product.AttributeValue value : attribute.getValues()) {
-        //                if(Objects.equals(value.getType(), "stringLiteral") ||
-        // Objects.equals(value.getType(), "numberLiteral")) {}
-        String valueEntryId = attributeEntryId + "_" + value.getType();
-        // Build attribute value JSON
-        ObjectNode valueJson = objectMapper.createObjectNode();
-        ObjectNode valueFields = valueJson.putObject("fields");
-        // Depending on the type of value, store the appropriate field.
-        if (value instanceof Product.StringLiteralValue) {
-          valueFields.put(
-              "attributeValueName", ((Product.StringLiteralValue) value).getStringLiteral());
-        } else if (value instanceof Product.NumberLiteralValue) {
-          valueFields.put(
-              "attributeValueName", ((Product.NumberLiteralValue) value).getNumberLiteral());
-        } else if (value instanceof Product.RangeValue) {
-          Product.Range range = ((Product.RangeValue) value).getRange();
-          valueFields.put("attributeValueName", range.getMinimum() + " - " + range.getMaximum());
-        }
-        // Create the attribute value entry in Contentful
-        createContentfulEntry(valueEntryId, "attributeValue", valueJson);
+  // Helper method to create attribute value JSON structure
+  private ObjectNode createAttributeValueEntry(Product.AttributeValue value) {
+    ObjectNode valueJson = objectMapper.createObjectNode();
+    ObjectNode valueFields = valueJson.putObject("fields");
+    ObjectNode valueObject = objectMapper.createObjectNode();
 
-        // Add link to this attribute value in the attribute’s values array.
-        ObjectNode valueLink = objectMapper.createObjectNode();
-        valueLink.set("sys", createLinkNode(valueEntryId));
-        valuesArray.add(valueLink);
-      }
-
-      // Create the attribute entry in Contentful
-      createContentfulEntry(attributeEntryId, "attribute", attributeJson);
-
-      // Add a link to the attribute in the product’s attributes array.
-      ObjectNode attrLink = objectMapper.createObjectNode();
-      attrLink.set("sys", createLinkNode(attributeEntryId));
-      attributesArray.add(attrLink);
+    if (value instanceof Product.StringLiteralValue) {
+      valueObject.put("en-GB", ((Product.StringLiteralValue) value).getStringLiteral());
+    } else if (value instanceof Product.NumberLiteralValue) {
+      valueObject.put("en-GB", ((Product.NumberLiteralValue) value).getNumberLiteral());
+    } else if (value instanceof Product.RangeValue) {
+      Product.Range range = ((Product.RangeValue) value).getRange();
+      valueObject.put("en-GB", range.getMinimum() + " - " + range.getMaximum());
     }
 
-    // Create the product entry in Contentful
-    createContentfulEntry(productEntryId, "product", productJson);
+    valueFields.set("attributeValueName", valueObject);
+    return valueJson;
+  }
+
+  // Helper method to generate attribute entry ID
+  private String generateAttributeEntryId(Product product,Product.Attribute attribute) {
+    return product.getProductId() + "_" + product.getVersion() + "_" + UUID.randomUUID().toString();
   }
 
   /**
@@ -182,20 +219,6 @@ public class ContentfulSyncService {
     retrofitResponseHandler.throwErrorIfRespnseNotOk(response, "Contetful", null);
   }
 
-  /**
-   * Fetch an existing product content from Contentful. We assume that the returned object maps to a
-   * helper POJO that includes merchandising fields.
-   */
-  private ResponseBody fetchProductContent(String entryId) throws Exception {
-    Call<ResponseBody> call =
-        contentfulClient.fetchEntry(spaceId, environmentId, entryId, authHeader);
-    Response<ResponseBody> response = call.execute();
-    if (response.isSuccessful() && response.body() != null) {
-      // Convert the JSON response into a ProductContent object.
-      return response.body();
-    }
-    return null;
-  }
 
   /**
    * Copies merchandising fields from the old product version (and its attributes/values) to the

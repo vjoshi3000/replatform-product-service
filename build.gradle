@@ -85,6 +85,8 @@ dependencies {
 	implementation("com.squareup.retrofit2:retrofit:${versions.retrofit}")
 	implementation "com.squareup.retrofit2:converter-jackson:${versions.retrofit}"
 	implementation 'org.json:json:20210307'
+	implementation 'com.fasterxml.jackson.core:jackson-databind:2.15.2' // Use the latest version
+
 
 	// Test
 	testImplementation "org.springframework.boot:spring-boot-starter-test"

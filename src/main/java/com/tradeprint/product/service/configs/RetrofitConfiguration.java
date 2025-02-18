@@ -4,7 +4,9 @@ import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.introspect.VisibilityChecker;
+import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.tradeprint.product.service.clients.retrofit.CimpressOauthClient;
+import com.tradeprint.product.service.clients.retrofit.CommercetoolsClient;
 import com.tradeprint.product.service.clients.retrofit.CommercetoolsOauthClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulGraphqlClient;
@@ -14,8 +16,11 @@ import com.tradeprint.product.service.clients.retrofit.ProductOrchestartionClien
 import com.tradeprint.product.service.clients.retrofit.ProductSelectorApiClient;
 import com.tradeprint.product.service.clients.retrofit.WebsitePricingServiceClient;
 import com.tradeprint.product.service.interceptors.CoreAuthInterceptor;
+import com.tradeprint.product.service.interceptors.CtoolsAuthInterceptor;
 import com.tradeprint.product.service.interceptors.OkhttpInterceptor;
 import com.tradeprint.product.service.interceptors.OutgoingRequestCorrelationIdInterceptor;
+import com.tradeprint.product.service.models.commercetools.Category;
+import com.tradeprint.product.service.models.serializer.CategoryArraySerializer;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import okhttp3.Interceptor;
@@ -90,6 +95,30 @@ public class RetrofitConfiguration {
   CommercetoolsOauthClient provideCommercetoolsOauthClient(
       @Value("${commercetools.auth.url}") String url) {
     return createRetrofit(url, createHttpClient()).create(CommercetoolsOauthClient.class);
+  }
+
+  @Bean
+  CommercetoolsClient provideCommercetoolsClient(
+      CtoolsAuthInterceptor ctoolsAuthInterceptor,
+      ObjectMapper mapper,
+      @Value("${commercetools.base.url}") String ctoolsUrl) {
+
+    OkHttpClient httpClient =
+        new OkHttpClient.Builder()
+            .addInterceptor(correlationIdInterceptor)
+            .addInterceptor(ctoolsAuthInterceptor)
+            .addInterceptor(this.interceptor)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build();
+
+    Retrofit retrofit =
+        new Retrofit.Builder()
+            .baseUrl(ctoolsUrl)
+            .addConverterFactory(JacksonConverterFactory.create(mapper))
+            .client(httpClient)
+            .build();
+
+    return retrofit.create(CommercetoolsClient.class);
   }
 
   @Bean

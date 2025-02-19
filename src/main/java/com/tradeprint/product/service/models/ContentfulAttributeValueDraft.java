@@ -6,6 +6,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.tradeprint.product.service.ContentfulEntryDraft;
+
 import java.util.HashMap;
 import java.util.Map;
 import lombok.AllArgsConstructor;
@@ -17,13 +19,14 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor // Added to provide no-args constructor
 @AllArgsConstructor // Added for completeness
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class ContentfulAttributeValueEntry implements ContentfulEntry {
+public class ContentfulAttributeValueDraft implements ContentfulEntryDraft {
   private Fields fields;
   private Sys sys;
 
-  public ContentfulAttributeValueEntry(Product.AttributeValue value) {
+  public ContentfulAttributeValueDraft(Product.AttributeValue value) {
     this.fields = new Fields(value);
   }
+
 
   @Override
   public String getEntryType() {
@@ -43,9 +46,7 @@ public class ContentfulAttributeValueEntry implements ContentfulEntry {
   @JsonIgnoreProperties(ignoreUnknown = true)
   public static class Fields {
     private LocalizedValue<String> attributeValueName;
-    // Capture any additional fields at the top level.
-    @JsonInclude(JsonInclude.Include.NON_EMPTY)
-    private Map<String, Object> additionalProperties = new HashMap<>();
+
 
     public Fields(Product.AttributeValue value) {
       String textValue;
@@ -62,22 +63,6 @@ public class ContentfulAttributeValueEntry implements ContentfulEntry {
       this.attributeValueName = new LocalizedValue<String>(textValue);
     }
 
-    // Capture any extra fields not explicitly mapped.
-    @JsonAnySetter
-    public void setAdditionalProperty(String key, Object value) {
-      this.additionalProperties.put(key, value);
-    }
 
-    // Serialize additional properties at the same level.
-    @JsonAnyGetter
-    public Map<String, Object> getAdditionalProperties() {
-      return additionalProperties;
-    }
-
-    // Convert all fields (known + additional) to an ObjectNode.
-    public ObjectNode toJsonNode() {
-      ObjectMapper mapper = new ObjectMapper();
-      return mapper.convertValue(this, ObjectNode.class);
-    }
   }
 }

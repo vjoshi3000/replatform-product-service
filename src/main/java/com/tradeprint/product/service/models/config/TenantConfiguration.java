@@ -20,6 +20,7 @@ public class TenantConfiguration {
   private String contentfulApiKey;
   private String contentfulSpaceId;
   private String contentfulEnvironment;
+  private String contentfulToken;
 
   // Algolia Related Configuration for a tenant
   private String algoliaIndexName;

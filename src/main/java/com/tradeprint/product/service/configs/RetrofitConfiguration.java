@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.introspect.VisibilityChecker;
-import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.tradeprint.product.service.clients.retrofit.CimpressOauthClient;
 import com.tradeprint.product.service.clients.retrofit.CommercetoolsClient;
 import com.tradeprint.product.service.clients.retrofit.CommercetoolsOauthClient;
@@ -15,12 +14,11 @@ import com.tradeprint.product.service.clients.retrofit.ProductConfigurationClien
 import com.tradeprint.product.service.clients.retrofit.ProductOrchestartionClient;
 import com.tradeprint.product.service.clients.retrofit.ProductSelectorApiClient;
 import com.tradeprint.product.service.clients.retrofit.WebsitePricingServiceClient;
+import com.tradeprint.product.service.interceptors.ContentfulAuthInterceptor;
 import com.tradeprint.product.service.interceptors.CoreAuthInterceptor;
 import com.tradeprint.product.service.interceptors.CtoolsAuthInterceptor;
 import com.tradeprint.product.service.interceptors.OkhttpInterceptor;
 import com.tradeprint.product.service.interceptors.OutgoingRequestCorrelationIdInterceptor;
-import com.tradeprint.product.service.models.commercetools.Category;
-import com.tradeprint.product.service.models.serializer.CategoryArraySerializer;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import okhttp3.Interceptor;
@@ -41,7 +39,6 @@ public class RetrofitConfiguration {
 
   private final OkhttpInterceptor interceptor;
   private final OutgoingRequestCorrelationIdInterceptor correlationIdInterceptor;
-  private final CoreAuthInterceptor coreAuthInterceptor;
 
   /** ObjectMapper instance configured to ignore unknown properties and enable field visibility. */
   private final ObjectMapper objectMapper =
@@ -123,28 +120,29 @@ public class RetrofitConfiguration {
 
   @Bean
   EcommerceDeliveryOptionClient provideEDOClient(
-      @Value("${ecommerce.delivery.options}") String url) {
+      @Value("${ecommerce.delivery.options}") String url, CoreAuthInterceptor coreAuthInterceptor) {
     return createRetrofit(url, createHttpClient(coreAuthInterceptor))
         .create(EcommerceDeliveryOptionClient.class);
   }
 
   @Bean
   ProductConfigurationClient provideProductConfigurationClient(
-      @Value("${product.configuration-service}") String url) {
+      @Value("${product.configuration-service}") String url,
+      CoreAuthInterceptor coreAuthInterceptor) {
     return createRetrofit(url, createHttpClient(coreAuthInterceptor))
         .create(ProductConfigurationClient.class);
   }
 
   @Bean
   WebsitePricingServiceClient provideWebsitePricingServiceClient(
-      @Value("${product.catalog.url}") String url) {
+      @Value("${product.catalog.url}") String url, CoreAuthInterceptor coreAuthInterceptor) {
     return createRetrofit(url, createHttpClient(coreAuthInterceptor))
         .create(WebsitePricingServiceClient.class);
   }
 
   @Bean
   ProductSelectorApiClient provideProductSelectorApiClient(
-      @Value("${product.selector}") String url) {
+      @Value("${product.selector}") String url, CoreAuthInterceptor coreAuthInterceptor) {
     return createRetrofit(url, createHttpClient(coreAuthInterceptor))
         .create(ProductSelectorApiClient.class);
   }
@@ -156,13 +154,17 @@ public class RetrofitConfiguration {
   }
 
   @Bean
-  ContentfulClient provideContentfulClient(@Value("${contentful.base.url}") String url) {
-    return createRetrofit(url, createHttpClient()).create(ContentfulClient.class);
+  ContentfulClient provideContentfulClient(
+      @Value("${contentful.base.url}") String url,
+      ContentfulAuthInterceptor contentfulAuthInterceptor) {
+    return createRetrofit(url, createHttpClient(contentfulAuthInterceptor))
+        .create(ContentfulClient.class);
   }
 
   @Bean
   ProductOrchestartionClient provideProductOrchestrationClient(
-      @Value("${product.orchestration-service}") String url) {
+      @Value("${product.orchestration-service}") String url,
+      CoreAuthInterceptor coreAuthInterceptor) {
     return createRetrofit(url, createHttpClient(coreAuthInterceptor))
         .create(ProductOrchestartionClient.class);
   }

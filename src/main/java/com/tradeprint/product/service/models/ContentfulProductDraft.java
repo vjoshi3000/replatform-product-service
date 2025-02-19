@@ -6,6 +6,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.tradeprint.product.service.ContentfulEntryDraft;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,11 +20,11 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class ContentfulProductEntry implements ContentfulEntry {
+public class ContentfulProductDraft implements ContentfulEntryDraft {
   private Fields fields;
   private Sys sys;
 
-  public ContentfulProductEntry(Product product) {
+  public ContentfulProductDraft(Product product) {
     this.fields = new Fields(product);
   }
 
@@ -48,8 +50,6 @@ public class ContentfulProductEntry implements ContentfulEntry {
     private LocalizedValue<String> productVersion;
     private LocalizedValue<List<ContentfulLink>> attributes;
 
-    @JsonInclude(JsonInclude.Include.NON_EMPTY)
-    private Map<String, Object> additionalProperties = new HashMap<>();
 
     public Fields(Product product) {
       this.productKey = new LocalizedValue<>(product.getProductId());
@@ -61,22 +61,5 @@ public class ContentfulProductEntry implements ContentfulEntry {
     //      this.attributes = new LocalizedValue<>(attributes);
     //    }
 
-    // Use @JsonAnySetter to capture any fields not mapped above
-    @JsonAnySetter
-    public void setAdditionalProperty(String key, Object value) {
-      this.additionalProperties.put(key, value);
-    }
-
-    // Use @JsonAnyGetter so that during serialization these properties are merged at the top level.
-    @JsonAnyGetter
-    public Map<String, Object> getAdditionalProperties() {
-      return this.additionalProperties;
-    }
-
-    // Converts all properties (known + additional) to an ObjectNode.
-    public ObjectNode toJsonNode() {
-      ObjectMapper mapper = new ObjectMapper();
-      return mapper.convertValue(this, ObjectNode.class);
-    }
   }
 }

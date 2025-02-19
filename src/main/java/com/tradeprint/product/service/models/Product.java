@@ -11,7 +11,7 @@ public class Product {
   private String productId;
   private String name;
   private String description;
-  private Integer version;
+  private String version;
   private Owner owner;
   private List<Attribute> attributes;
   private String createdAt;
@@ -43,7 +43,6 @@ public class Product {
   @Data
   public abstract static class AttributeValue {
     private String type;
-    private String numberLiteral;
   }
 
   @Data

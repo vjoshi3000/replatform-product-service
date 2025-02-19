@@ -8,5 +8,5 @@ public class ContentfulQueryResponse {
   private int total;
   private int skip;
   private int limit;
-  private List<ContentfulEntryResponse> items;
+  private List<ProductEntry> items;
 }

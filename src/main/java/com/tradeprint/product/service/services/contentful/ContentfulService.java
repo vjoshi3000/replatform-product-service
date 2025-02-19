@@ -37,7 +37,7 @@ public class ContentfulService {
               .fetchEntry(
                   contentfulSpaceId, contentfulEnvironment, "Bearer " + contentfulApiKey, query)
               .execute();
-      responseCodeHandler.throwErrorIfRespnseNotOk(
+      responseCodeHandler.throwErrorIfResponseNotOk(
           response, CONTENTFUL_SERVICE.serviceName, "Failed to fetch Contentful entry");
       String jsonString = response.body().string();
       return new JSONObject(jsonString);

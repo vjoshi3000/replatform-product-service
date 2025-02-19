@@ -12,4 +12,5 @@ import lombok.NoArgsConstructor;
 public class ProductSyncResponse {
   private String message;
   private boolean isSuccessful;
+  private String entryId;
 }

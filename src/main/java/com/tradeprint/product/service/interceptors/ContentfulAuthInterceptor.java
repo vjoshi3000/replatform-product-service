@@ -27,7 +27,9 @@ public class ContentfulAuthInterceptor implements Interceptor {
         tenantConfigurationService.getTenantConfiguration(tenant);
 
     HttpUrl originalUrl = originalRequest.url();
-    String newPath = originalUrl.encodedPath()
+    String newPath =
+        originalUrl
+            .encodedPath()
             .replace("%7BspaceId%7D", tenantConfiguration.getContentfulSpaceId())
             .replace("%7BenvironmentId%7D", tenantConfiguration.getContentfulEnvironment());
 

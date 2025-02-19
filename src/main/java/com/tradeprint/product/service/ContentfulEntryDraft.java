@@ -1,7 +1,7 @@
 package com.tradeprint.product.service;
 
 public interface ContentfulEntryDraft {
-    Object getFields();
+  Object getFields();
 
-    String getEntryType();
+  String getEntryType();
 }

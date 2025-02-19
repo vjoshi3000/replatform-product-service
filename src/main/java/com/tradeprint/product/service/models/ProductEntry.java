@@ -1,25 +1,40 @@
 package com.tradeprint.product.service.models;
 
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
-public class ProductEntry extends ContentfulEntry {
+@Data
+@JsonIgnoreProperties(ignoreUnknown = true)
+@NoArgsConstructor
+public class ProductEntry implements ContentfulEntry {
+  private ContentfulEntrySys sys;
+  private Map<String, Object> fields = new HashMap<>();
 
-    public String getProductKey() {
-        return getLocalizedField("productKey", String.class);
-    }
+  @JsonAnySetter
+  public void addField(String key, Object value) {
+    fields.put(key, value);
+  }
 
-    public String getProductName() {
-        return getLocalizedField("productName", String.class);
-    }
+  @Override
+  public Map<String, Object> getFields() {
+    return fields;
+  }
 
-    public Integer getProductVersion() {
-        // If productVersion is also localized; otherwise, you could simply do:
-        // return (Integer) fields.get("productVersion");
-        return getLocalizedField("productVersion", Integer.class);
-    }
+  // Product-specific methods
+  public String getProductKey() {
+    return getLocalizedField("productKey", String.class);
+  }
 
-    public List<ContentfulLink> getAttributes() {
-        return getLocalizedListField("attributes", ContentfulLink.class);
-    }
+  public Integer getProductVersion() {
+    return getLocalizedField("productVersion", Integer.class);
+  }
+
+  public List<ContentfulLink> getAttributes() {
+    return getLocalizedListField("attributes", ContentfulLink.class);
+  }
 }

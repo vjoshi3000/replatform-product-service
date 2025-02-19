@@ -1,18 +1,35 @@
 package com.tradeprint.product.service.models;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
-public class AttributeEntry extends ContentfulEntry {
+@Data
+@JsonIgnoreProperties(ignoreUnknown = true)
+@NoArgsConstructor
+public class AttributeEntry implements ContentfulEntry {
+  private ContentfulEntrySys sys;
+  private Map<String, Object> fields = new HashMap<>();
 
-    public String getAttributeName() {
-        return getLocalizedField("attributeName", String.class);
-    }
+  @JsonAnySetter
+  public void addField(String key, Object value) {
+    fields.put(key, value);
+  }
 
-    public List<ContentfulLink> getAttributeValues() {
-        return getLocalizedListField("attributeValues", ContentfulLink.class);
-    }
+  @Override
+  public Map<String, Object> getFields() {
+    return fields;
+  }
+
+  public String getAttributeName() {
+    return getLocalizedField("attributeName", String.class);
+  }
+
+  public List<ContentfulLink> getAttributeValues() {
+    return getLocalizedListField("attributeValues", ContentfulLink.class);
+  }
 }

@@ -1,7 +1,6 @@
 package com.tradeprint.product.service.models;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-
 import java.util.List;
 import lombok.Data;
 

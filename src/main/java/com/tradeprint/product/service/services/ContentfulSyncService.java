@@ -88,12 +88,14 @@ public class ContentfulSyncService {
 
     for (Product.Attribute attribute : product.getAttributes()) {
       // Only process attributes with an "option" bucket
-      if (attribute.getBuckets().contains("option")) {
+      if (attribute.getBuckets().contains("option")
+          && !"Quantity".equalsIgnoreCase(attribute.getKey())) {
         ContentfulAttributeDraft attributeDraft = new ContentfulAttributeDraft(attribute);
         List<ContentfulLink> attributeValueLinks = new ArrayList<>();
 
         for (Product.AttributeValue value : attribute.getValues()) {
-          if (value instanceof Product.StringLiteralValue || value instanceof Product.NumberLiteralValue) {
+          if (value instanceof Product.StringLiteralValue
+              || value instanceof Product.NumberLiteralValue) {
             ContentfulAttributeValueDraft valueDraft = new ContentfulAttributeValueDraft(value);
             AttributeValueEntry valueEntry = (AttributeValueEntry) createEntry(valueDraft, tenant);
             attributeValueLinks.add(new ContentfulLink(valueEntry.getSys().getId()));
@@ -110,14 +112,13 @@ public class ContentfulSyncService {
     return (ProductEntry) createEntry(productDraft, tenant);
   }
 
-
   /** Copies merchandising fields from the previous product entry to the new entry. */
   @SneakyThrows
   private void copyMerchandisingFields(
       ProductEntry newProduct, ProductEntry oldProduct, String tenant) {
     // Patch product-level merchandising fields
     ArrayNode productPatchOps = buildPatchOperations(oldProduct, PRODUCT_EXCLUSIONS);
-    patchAndPublishContentfulEntry(newProduct, productPatchOps, "product", tenant);
+    patchAndPublishContentfulEntry(newProduct, productPatchOps, tenant);
 
     // Process attributes if any
     if (newProduct.getAttributes() == null) return;
@@ -128,21 +129,11 @@ public class ContentfulSyncService {
 
       AttributeEntry oldAttr = oldAttributes.get(newAttr.getAttributeName());
       if (oldAttr != null) {
-        patchAttribute(oldAttr, newAttr, tenant);
+        ArrayNode attrPatchOps = buildPatchOperations(oldAttr, ATTRIBUTE_EXCLUSIONS);
+        patchAndPublishContentfulEntry(newAttr, attrPatchOps, tenant);
         processAttributeValues(oldAttr, newAttr, tenant);
       }
     }
-  }
-
-
-
-  /** Patches an attribute entry with merchandising fields from the old entry. */
-  @SneakyThrows
-  private void patchAttribute(AttributeEntry oldAttr, AttributeEntry newAttr, String tenant) {
-    ArrayNode attrPatchOps = buildPatchOperations(oldAttr, ATTRIBUTE_EXCLUSIONS);
-    patchContentfulEntry(
-        newAttr.getId(), attrPatchOps, "attribute", newAttr.getVersion(), tenant);
-    publishEntry(newAttr.getId(), newAttr.getVersion() + 1, tenant);
   }
 
   /** Processes attribute values by copying merchandising fields from old values to new values. */
@@ -171,16 +162,15 @@ public class ContentfulSyncService {
     }
   }
 
-
   /** Builds a map of old attribute entries keyed by attribute name. */
   @SneakyThrows
   private Map<String, AttributeEntry> mapOldAttributes(ProductEntry oldProduct, String tenant) {
     if (oldProduct.getAttributes() == null) return Collections.emptyMap();
 
     return oldProduct.getAttributes().stream()
-            .map(link -> (AttributeEntry) fetchEntry(link.getSys().getId(), tenant))
-            .filter(Objects::nonNull)
-            .collect(Collectors.toMap(AttributeEntry::getAttributeName, attr -> attr));
+        .map(link -> (AttributeEntry) fetchEntry(link.getSys().getId(), tenant))
+        .filter(Objects::nonNull)
+        .collect(Collectors.toMap(AttributeEntry::getAttributeName, attr -> attr));
   }
 
   /** Builds a map of old attribute values keyed by value name. */
@@ -237,24 +227,26 @@ public class ContentfulSyncService {
   /** Helper method to patch and then publish an entry. */
   @SneakyThrows
   private void patchAndPublishContentfulEntry(
-          ContentfulEntry entry, ArrayNode patchOps, String contentType, String tenant) {
-    int currentVersion = entry.getSys().getVersion();
-    patchContentfulEntry(entry.getSys().getId(), patchOps, contentType, currentVersion, tenant);
-    publishEntry(entry.getSys().getId(), currentVersion + 1, tenant);
+      ContentfulEntry entry, ArrayNode patchOps, String tenant) {
+    int currentVersion = entry.getVersion();
+    patchContentfulEntry(entry.getId(), patchOps, entry.getContentTypeId(), currentVersion, tenant);
+    publishEntry(entry.getId(), currentVersion + 1, tenant);
   }
 
   @SneakyThrows
   private ContentfulEntry createEntry(ContentfulEntryDraft draft, String tenant) {
     Response<ContentfulEntry> response =
         contentfulClient.createEntry(tenant, draft.getEntryType(), draft).execute();
-    retrofitResponseHandler.throwErrorIfResponseNotOk(response, CONTENTFUL_SERVICE, "Failed to create Entry into contentful");
+    retrofitResponseHandler.throwErrorIfResponseNotOk(
+        response, CONTENTFUL_SERVICE, "Failed to create Entry into contentful");
     return response.body();
   }
 
   @SneakyThrows
   private ContentfulEntry fetchEntry(String entryId, String tenant) {
     Response<ContentfulEntry> response = contentfulClient.fetchEntry(entryId, tenant).execute();
-    retrofitResponseHandler.throwErrorIfResponseNotOk(response, CONTENTFUL_SERVICE, "Failed to fetch entry from contentful");
+    retrofitResponseHandler.throwErrorIfResponseNotOk(
+        response, CONTENTFUL_SERVICE, "Failed to fetch entry from contentful");
     return response.body();
   }
 
@@ -262,20 +254,19 @@ public class ContentfulSyncService {
   private void publishEntry(String entryId, Integer version, String tenant) {
     Call<ResponseBody> call = contentfulClient.publishEntry(entryId, tenant, version);
     Response<ResponseBody> response = call.execute();
-    retrofitResponseHandler.throwErrorIfResponseNotOk(response, CONTENTFUL_SERVICE, "Failed To publish entry into contentful");
-
+    retrofitResponseHandler.throwErrorIfResponseNotOk(
+        response, CONTENTFUL_SERVICE, "Failed To publish entry into contentful");
   }
+
   @SneakyThrows
   private void patchContentfulEntry(
-          String entryId, ArrayNode patchOps, String contentType, int version, String tenant) {
+      String entryId, ArrayNode patchOps, String contentType, int version, String tenant) {
     RequestBody patchBody =
-            RequestBody.create(MediaType.parse("application/json-patch+json"), patchOps.toString());
+        RequestBody.create(MediaType.parse("application/json-patch+json"), patchOps.toString());
     Call<ResponseBody> call =
-            contentfulClient.patchEntry(entryId, tenant, contentType, version, patchBody);
+        contentfulClient.patchEntry(entryId, tenant, contentType, version, patchBody);
     Response<ResponseBody> response = call.execute();
-    retrofitResponseHandler.throwErrorIfResponseNotOk(response, CONTENTFUL_SERVICE, "Failed to update contentful Entry");
-
+    retrofitResponseHandler.throwErrorIfResponseNotOk(
+        response, CONTENTFUL_SERVICE, "Failed to update contentful Entry");
   }
-
-
 }

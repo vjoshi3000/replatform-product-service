@@ -5,8 +5,6 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.introspect.VisibilityChecker;
 import com.fasterxml.jackson.databind.module.SimpleModule;
-import com.nimbusds.jose.shaded.gson.Gson;
-import com.nimbusds.jose.shaded.gson.GsonBuilder;
 import com.tradeprint.product.service.clients.retrofit.CimpressOauthClient;
 import com.tradeprint.product.service.clients.retrofit.CommercetoolsClient;
 import com.tradeprint.product.service.clients.retrofit.CommercetoolsOauthClient;
@@ -24,7 +22,6 @@ import com.tradeprint.product.service.interceptors.OkhttpInterceptor;
 import com.tradeprint.product.service.interceptors.OutgoingRequestCorrelationIdInterceptor;
 import com.tradeprint.product.service.models.ContentfulEntry;
 import com.tradeprint.product.service.models.ContentfulEntryDeserializer;
-
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import okhttp3.Interceptor;
@@ -170,14 +167,13 @@ public class RetrofitConfiguration {
     objectMapper.registerModule(module);
 
     Retrofit retrofit =
-            new Retrofit.Builder()
-                    .baseUrl(url)
+        new Retrofit.Builder()
+            .baseUrl(url)
             .addConverterFactory(JacksonConverterFactory.create(objectMapper))
             .client(createHttpClient(contentfulAuthInterceptor))
             .build();
 
     return retrofit.create(ContentfulClient.class);
-
   }
 
   @Bean

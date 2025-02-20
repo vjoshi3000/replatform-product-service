@@ -1,25 +1,64 @@
 package com.tradeprint.product.service.controllers;
 
-import com.tradeprint.product.service.models.ContentfulEntry;
-import com.tradeprint.product.service.models.ProductSyncResponse;
-import com.tradeprint.product.service.services.ContentfulSyncService;
+import com.tradeprint.product.service.models.contentful.ContentfulEntry;
+import com.tradeprint.product.service.models.response.ProductSyncResponse;
+import com.tradeprint.product.service.services.ProductSyncService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.AllArgsConstructor;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Cms-Sync")
 @RestController
-@RequestMapping("/v0/tenant/{tenant}")
+@RequestMapping("/v0/tenants/{tenant}/sync")
 @AllArgsConstructor
+@Validated
 public class ProductSyncController {
 
-  private final ContentfulSyncService productSyncService;
+  private final ProductSyncService productSyncService;
 
-  @PostMapping("/products/{productId}/versions/{version}/cms-sync")
+  @Operation(summary = "Sync a product and get response")
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "Successful sync",
+            content =
+                @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = ProductSyncResponse.class),
+                    examples = {
+                      @ExampleObject(
+                          name = "SuccessExample",
+                          summary = "Successful product sync",
+                          value =
+                              "{\"message\": \"Product synced successfully\", \"isSuccessful\": true, \"entryId\": \"12345\"}"),
+                      @ExampleObject(
+                          name = "PartialSuccessExample",
+                          summary = "Partial success with warning",
+                          value =
+                              "{\"message\": \"Product synced with warnings\", \"isSuccessful\": true, \"entryId\": \"67890\"}")
+                    }))
+      })
+  @PostMapping("/products/{productId}/versions/{version}")
   public ResponseEntity<ProductSyncResponse> syncProduct(
-      @PathVariable String tenant, @PathVariable String productId, @PathVariable Integer version) {
+      @PathVariable String tenant,
+      @PathVariable String productId,
+      @Valid @PathVariable @Positive(message = "Version must be a positive integer") Integer version) {
 
     ContentfulEntry productEntry = productSyncService.syncProduct(productId, version, tenant);
     String newProductEntryId = productEntry.getSys().getId();

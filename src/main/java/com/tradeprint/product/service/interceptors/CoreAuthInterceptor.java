@@ -5,13 +5,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.tradeprint.product.service.clients.retrofit.CimpressOauthClient;
 import com.tradeprint.product.service.models.auth.CimpressAuthToken;
-import com.tradeprint.product.service.utils.AwsSecretManager;
+import com.tradeprint.product.service.utils.aws.AwsSecretManager;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import lombok.RequiredArgsConstructor;
 import okhttp3.Interceptor;
 import okhttp3.Request;
 import okhttp3.Response;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -36,6 +37,7 @@ public class CoreAuthInterceptor implements Interceptor {
 
   private String cimpressAccessAuthToken = null;
 
+  @NotNull
   @Override
   public Response intercept(Chain chain) throws IOException {
 

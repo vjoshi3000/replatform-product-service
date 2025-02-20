@@ -5,9 +5,11 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import java.util.List;
 import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 @Data
-public class Product {
+public class PimProduct {
   private String productId;
   private String name;
   private String description;
@@ -21,7 +23,7 @@ public class Product {
   private Boolean current;
 
   @Data
-  class Owner {
+  public static class Owner {
     private String accountId;
   }
 
@@ -45,17 +47,20 @@ public class Product {
     private String type;
   }
 
-  @Data
+  @Getter
+  @Setter
   public static class StringLiteralValue extends AttributeValue {
     private String stringLiteral;
   }
 
-  @Data
+  @Getter
+  @Setter
   public static class NumberLiteralValue extends AttributeValue {
     private String numberLiteral;
   }
 
-  @Data
+  @Getter
+  @Setter
   public static class RangeValue extends AttributeValue {
     private Range range;
   }

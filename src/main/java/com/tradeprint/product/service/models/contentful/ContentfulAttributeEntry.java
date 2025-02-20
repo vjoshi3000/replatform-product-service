@@ -1,4 +1,4 @@
-package com.tradeprint.product.service.models;
+package com.tradeprint.product.service.models.contentful;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @Data
 @JsonIgnoreProperties(ignoreUnknown = true)
 @NoArgsConstructor
-public class AttributeEntry implements ContentfulEntry {
+public class ContentfulAttributeEntry implements ContentfulEntry {
   private ContentfulEntrySys sys;
   private Map<String, Object> fields = new HashMap<>();
 
@@ -29,7 +29,7 @@ public class AttributeEntry implements ContentfulEntry {
     return getLocalizedField("attributeName", String.class);
   }
 
-  public List<ContentfulLink> getAttributeValues() {
-    return getLocalizedListField("attributeValues", ContentfulLink.class);
+  public List<ContentfulContentType> getAttributeValues() {
+    return getLocalizedListField("attributeValues", ContentfulContentType.class);
   }
 }

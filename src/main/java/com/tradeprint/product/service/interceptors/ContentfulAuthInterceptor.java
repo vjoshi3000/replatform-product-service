@@ -38,7 +38,7 @@ public class ContentfulAuthInterceptor implements Interceptor {
     Request newRequest =
         originalRequest
             .newBuilder()
-            .url(newUrl)
+            .url(newUrl.toString())
             .removeHeader("X-Tenant")
             .header("Authorization", "Bearer " + tenantConfiguration.getContentfulToken())
             .build();

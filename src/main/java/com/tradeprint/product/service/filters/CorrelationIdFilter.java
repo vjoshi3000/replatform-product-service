@@ -90,8 +90,9 @@ public class CorrelationIdFilter implements Filter {
     chain.doFilter(request, response);
   }
 
-  private void sendErrorResponse(HttpServletResponse response, ObjectMapper mapper, String message)
-      throws Exception {
+  @SneakyThrows
+  private void sendErrorResponse(
+      HttpServletResponse response, ObjectMapper mapper, String message) {
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
     response.setStatus(HttpStatus.BAD_REQUEST.value());
 
@@ -103,6 +104,12 @@ public class CorrelationIdFilter implements Filter {
   }
 
   private boolean isIgnoredRoute(String requestUri) {
-    return ignoredRoutes.stream().anyMatch(requestUri::startsWith);
+    return ignoredRoutes.stream()
+        .anyMatch(
+            route -> {
+              String regex =
+                  route.replace("**", ".*"); // Convert "/v0/tenants/**" -> "/v0/tenants/.*"
+              return requestUri.matches(regex);
+            });
   }
 }

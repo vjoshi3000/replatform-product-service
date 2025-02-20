@@ -306,7 +306,7 @@ public class V5PricingService implements PricingService {
       DraftProduct productConfiguration, int quantity) {
 
     String configURL =
-        productConfigurationService.getProductConfigurationURL(
+        productConfigurationService.getProductConfigurationUrl(
             productConfiguration.getSelections(),
             productConfiguration.getKey(),
             productConfiguration.getVersion(),

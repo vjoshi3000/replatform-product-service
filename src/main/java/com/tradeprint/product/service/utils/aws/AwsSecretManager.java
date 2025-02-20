@@ -1,4 +1,4 @@
-package com.tradeprint.product.service.utils;
+package com.tradeprint.product.service.utils.aws;
 
 import java.util.Map;
 import org.springframework.boot.json.JsonParser;

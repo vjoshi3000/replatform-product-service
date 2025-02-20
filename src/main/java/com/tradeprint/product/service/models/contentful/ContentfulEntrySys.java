@@ -1,4 +1,4 @@
-package com.tradeprint.product.service.models;
+package com.tradeprint.product.service.models.contentful;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;
@@ -8,5 +8,5 @@ import lombok.Data;
 public class ContentfulEntrySys {
   private String id;
   private Integer version;
-  private ContentfulLink contentType;
+  private ContentfulContentType contentType;
 }

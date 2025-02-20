@@ -1,4 +1,4 @@
-package com.tradeprint.product.service;
+package com.tradeprint.product.service.models.contentful;
 
 public interface ContentfulEntryDraft {
   Object getFields();

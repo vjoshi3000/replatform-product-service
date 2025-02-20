@@ -1,13 +1,10 @@
-package com.tradeprint.product.service.models;
+package com.tradeprint.product.service.models.contentful;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
-
-// ContentfulEntry.java
 
 public interface ContentfulEntry {
 
@@ -31,8 +28,8 @@ public interface ContentfulEntry {
   default String getContentTypeId() {
     return Optional.ofNullable(getSys())
         .map(ContentfulEntrySys::getContentType)
-        .map(ContentfulLink::getSys)
-        .map(ContentfulLink.Sys::getId)
+        .map(ContentfulContentType::getSys)
+        .map(ContentfulContentType.Sys::getId)
         .orElse(null);
   }
 
@@ -51,7 +48,7 @@ public interface ContentfulEntry {
       Object listValue = ((Map<?, ?>) field).get("en-GB");
       if (listValue instanceof List) {
         return ((List<?>) listValue)
-            .stream().map(item -> mapper.convertValue(item, clazz)).collect(Collectors.toList());
+            .stream().map(item -> mapper.convertValue(item, clazz)).toList();
       }
     }
     return Collections.emptyList();

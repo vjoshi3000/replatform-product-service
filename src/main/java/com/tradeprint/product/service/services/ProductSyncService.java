@@ -50,19 +50,19 @@ public class ProductSyncService {
   @SneakyThrows
   public ContentfulProductEntry syncProduct(String productId, Integer version, String tenant) {
     PimProduct product = productOrchestrationService.getProduct(productId, version);
-    if(!isProductSyncEligible(product)) {
-      throw  new BusinessException(ErrorCode.BAD_REQUEST, "Unsuccessful sync attempt: Product not eligible for CMS sync");
+    if (!isProductSyncEligible(product)) {
+      throw new BusinessException(
+          ErrorCode.BAD_REQUEST, "Unsuccessful sync attempt: Product not eligible for CMS sync");
     }
-      ContentfulProductEntry oldProductEntry =
-              contentfulService.getProductByProductKey(productId, tenant);
-      ContentfulProductEntry newProductEntry = createProductEntry(product, tenant);
+    ContentfulProductEntry oldProductEntry =
+        contentfulService.getProductByProductKey(productId, tenant);
+    ContentfulProductEntry newProductEntry = createProductEntry(product, tenant);
 
-      if (oldProductEntry != null) {
-        copyMerchandisingFields(newProductEntry, oldProductEntry, tenant);
-      }
+    if (oldProductEntry != null) {
+      copyMerchandisingFields(newProductEntry, oldProductEntry, tenant);
+    }
 
-      return newProductEntry;
-
+    return newProductEntry;
   }
 
   /**
@@ -249,29 +249,30 @@ public class ProductSyncService {
 
   /**
    * Determines whether a product is eligible for synchronization based on its contextual status.
-   * <p>
-   * A product is considered eligible if it has at least one contextual status entry where:
+   *
+   * <p>A product is considered eligible if it has at least one contextual status entry where:
+   *
    * <ul>
-   *     <li>The status is "ACTIVE" (case-insensitive, trimmed for whitespace)</li>
-   *     <li>The context is not null</li>
-   *     <li>The merchant is "Tradeprint"</li>
-   *     <li>The country is "GB"</li>
+   *   <li>The status is "ACTIVE" (case-insensitive, trimmed for whitespace)
+   *   <li>The context is not null
+   *   <li>The merchant is "Tradeprint"
+   *   <li>The country is "GB"
    * </ul>
-   * </p>
    *
    * @param product the {@link PimProduct} to evaluate for sync eligibility
-   * @return {@code true} if the product meets the sync criteria, {@code false} if the product
-   *         is null, has no contextual status, or doesn't match the required criteria
+   * @return {@code true} if the product meets the sync criteria, {@code false} if the product is
+   *     null, has no contextual status, or doesn't match the required criteria
    */
   private boolean isProductSyncEligible(PimProduct product) {
     if (product == null || product.getContextualStatus() == null) {
       return false;
     }
-    return product.getContextualStatus().stream().anyMatch(contextualStatus ->
-            "ACTIVE".equalsIgnoreCase(contextualStatus.getStatus().trim()) &&
-                    contextualStatus.getContext() != null &&
-                    "Tradeprint".equals(contextualStatus.getContext().getMerchant()) &&
-                    "GB".equals(contextualStatus.getContext().getCountry())
-    );
+    return product.getContextualStatus().stream()
+        .anyMatch(
+            contextualStatus ->
+                "ACTIVE".equalsIgnoreCase(contextualStatus.getStatus().trim())
+                    && contextualStatus.getContext() != null
+                    && "Tradeprint".equals(contextualStatus.getContext().getMerchant())
+                    && "GB".equals(contextualStatus.getContext().getCountry()));
   }
 }

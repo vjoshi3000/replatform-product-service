@@ -13,8 +13,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.AllArgsConstructor;
-
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -58,7 +56,8 @@ public class ProductSyncController {
   public ResponseEntity<ProductSyncResponse> syncProduct(
       @PathVariable String tenant,
       @PathVariable String productId,
-      @Valid @PathVariable @Positive(message = "Version must be a positive integer") Integer version) {
+      @Valid @PathVariable @Positive(message = "Version must be a positive integer")
+          Integer version) {
 
     ContentfulEntry productEntry = productSyncService.syncProduct(productId, version, tenant);
     String newProductEntryId = productEntry.getSys().getId();

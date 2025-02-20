@@ -9,12 +9,11 @@ import static com.tradeprint.product.service.exceptions.ErrorCode.UNAUTHORIZED;
 import static com.tradeprint.product.service.exceptions.ErrorCode.UNKNOWN_ERROR;
 import static com.tradeprint.product.service.exceptions.ErrorCode.UNPROCESSABLE_ENTITY;
 
+import jakarta.validation.ConstraintViolationException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
-
-import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -123,16 +122,16 @@ public class ApiExceptionHandler {
 
   @ExceptionHandler(ConstraintViolationException.class)
   protected ResponseEntity<Object> handleConstraintViolationExceptions(
-          ConstraintViolationException ex) {
+      ConstraintViolationException ex) {
     List<String> errors =
-            ex.getConstraintViolations().stream()
-                    .map(
-                            violation -> {
-                              String paramName = violation.getPropertyPath().toString();
-                              paramName = paramName.substring(paramName.lastIndexOf('.') + 1);
-                              return String.format("Parameter '%s': %s", paramName, violation.getMessage());
-                            })
-                    .toList();
+        ex.getConstraintViolations().stream()
+            .map(
+                violation -> {
+                  String paramName = violation.getPropertyPath().toString();
+                  paramName = paramName.substring(paramName.lastIndexOf('.') + 1);
+                  return String.format("Parameter '%s': %s", paramName, violation.getMessage());
+                })
+            .toList();
 
     BusinessException validationEx = new BusinessException(BAD_REQUEST, String.join(", ", errors));
 
@@ -141,14 +140,14 @@ public class ApiExceptionHandler {
 
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
   protected ResponseEntity<Object> handleMethodArgumentTypeMismatchExceptions(
-          MethodArgumentTypeMismatchException ex) {
+      MethodArgumentTypeMismatchException ex) {
     String paramName = ex.getName();
-    String errorMessage = String.format(
+    String errorMessage =
+        String.format(
             "Parameter '%s': Failed to convert value '%s' to required type '%s'",
             paramName,
             ex.getValue(),
-            ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "unknown"
-    );
+            ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "unknown");
 
     BusinessException typeMismatchEx = new BusinessException(BAD_REQUEST, errorMessage);
     return generateResponseEntityForApiException(typeMismatchEx);

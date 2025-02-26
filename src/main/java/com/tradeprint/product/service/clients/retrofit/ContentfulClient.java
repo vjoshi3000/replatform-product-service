@@ -45,6 +45,22 @@ public interface ContentfulClient {
       @Body ContentfulEntryDraft entry);
 
   /**
+   * Creates a new Contentful entry from a draft using custom entryId
+   *
+   * @param tenant Tenant identifier for space/environment configuration
+   * @param contentfulContentType Content type ID (e.g., "product", "attribute")
+   * @param entry Draft entry data to create
+   * @return Call wrapper with the created ContentfulEntry
+   */
+  @Headers("Content-Type: application/vnd.contentful.management.v1+json")
+  @PUT("spaces/{spaceId}/environments/{environmentId}/entries/{entryId}")
+  Call<ContentfulEntry> createEntryWithCustomEntryId(
+      @Path("entryId") String entryId,
+      @Header("X-Tenant") String tenant,
+      @Header("X-Contentful-Content-Type") String contentfulContentType,
+      @Body ContentfulEntryDraft entry);
+
+  /**
    * Applies JSON Patch operations to an existing entry
    *
    * @param entryId Target entry ID to modify

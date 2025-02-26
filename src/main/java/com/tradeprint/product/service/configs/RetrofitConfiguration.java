@@ -14,6 +14,7 @@ import com.tradeprint.product.service.clients.retrofit.EcommerceDeliveryOptionCl
 import com.tradeprint.product.service.clients.retrofit.ProductConfigurationClient;
 import com.tradeprint.product.service.clients.retrofit.ProductOrchestrationClient;
 import com.tradeprint.product.service.clients.retrofit.ProductSelectorApiClient;
+import com.tradeprint.product.service.clients.retrofit.SlackApiClient;
 import com.tradeprint.product.service.clients.retrofit.WebsitePricingServiceClient;
 import com.tradeprint.product.service.interceptors.ContentfulAuthInterceptor;
 import com.tradeprint.product.service.interceptors.CoreAuthInterceptor;
@@ -151,12 +152,16 @@ public class RetrofitConfiguration {
   }
 
   @Bean
+  SlackApiClient provideSlackApiClient(@Value("${slack.base-url}") String url) {
+    return createRetrofit(url, createHttpClient()).create(SlackApiClient.class);
+  }
+
+  @Bean
   ObjectMapper provideObjectMapper() {
     ObjectMapper mapper = new ObjectMapper();
     mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     mapper.setVisibility(
         VisibilityChecker.Std.defaultInstance().withFieldVisibility(JsonAutoDetect.Visibility.ANY));
-
     SimpleModule module = new SimpleModule();
     module.addSerializer(Category[].class, new CategoryArraySerializer());
     module.addDeserializer(ContentfulEntry.class, new ContentfulEntryDeserializer());

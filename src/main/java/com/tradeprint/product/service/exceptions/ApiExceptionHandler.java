@@ -9,11 +9,15 @@ import static com.tradeprint.product.service.exceptions.ErrorCode.UNAUTHORIZED;
 import static com.tradeprint.product.service.exceptions.ErrorCode.UNKNOWN_ERROR;
 import static com.tradeprint.product.service.exceptions.ErrorCode.UNPROCESSABLE_ENTITY;
 
+import com.tradeprint.product.service.services.SlackNotificationService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -21,10 +25,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.converter.HttpMessageNotWritableException;
+import org.springframework.util.AntPathMatcher;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
@@ -33,8 +40,12 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  */
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @ControllerAdvice
+@AllArgsConstructor
 @Slf4j
 public class ApiExceptionHandler {
+
+  private final SlackNotificationService slackNotificationService;
+  private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
   /**
    * Handles HttpMessageNotReadableException and converts it into a BAD_REQUEST response with a
@@ -81,9 +92,7 @@ public class ApiExceptionHandler {
     log.error("Exception caught during processing", ex);
 
     Map<String, String> errorMap =
-        ex.getBindingResult().getAllErrors().stream()
-            .filter(error -> error instanceof FieldError)
-            .map(error -> (FieldError) error)
+        ex.getBindingResult().getFieldErrors().stream()
             .collect(
                 Collectors.toMap(
                     FieldError::getField,
@@ -106,14 +115,32 @@ public class ApiExceptionHandler {
 
                       return defaultMessage;
                     },
-                    (existing, replacement) ->
-                        existing // If duplicate field errors exist, keep the first one
-                    ));
+                    (existing, replacement) -> existing));
 
-    // Convert the map to a formatted string: "field1: message1, field2: message2"
+    // Process global errors (ObjectError) into a list of messages
+    List<String> globalErrorMessages =
+        ex.getBindingResult().getGlobalErrors().stream()
+            .map(
+                error -> {
+                  String defaultMessage = error.getDefaultMessage();
+
+                  if (defaultMessage != null && defaultMessage.endsWith(".")) {
+                    defaultMessage = defaultMessage.substring(0, defaultMessage.length() - 1);
+                  }
+
+                  if (defaultMessage == null || defaultMessage.isBlank()) {
+                    defaultMessage = "Validation error";
+                  }
+
+                  return defaultMessage;
+                })
+            .collect(Collectors.toList());
+
+    // Combine field errors and global errors into a single error message
     String errorMessage =
-        errorMap.entrySet().stream()
-            .map(entry -> entry.getKey() + ": " + entry.getValue())
+        Stream.concat(
+                errorMap.entrySet().stream().map(entry -> entry.getKey() + ": " + entry.getValue()),
+                globalErrorMessages.stream())
             .collect(Collectors.joining(", "));
 
     BusinessException malformedJsonEx = new BusinessException(BAD_REQUEST, errorMessage);
@@ -160,8 +187,10 @@ public class ApiExceptionHandler {
    * @return ResponseEntity with the appropriate error response.
    */
   @ExceptionHandler(value = {BusinessException.class})
-  public ResponseEntity<Object> handleApiException(BusinessException businessException) {
+  public ResponseEntity<Object> handleApiException(
+      BusinessException businessException, WebRequest request) {
     log.error("Exception caught during processing", businessException);
+    sendSlackNotificationForProductSyncIfNeeded(businessException, request);
     return generateResponseEntityForApiException(businessException);
   }
 
@@ -172,8 +201,10 @@ public class ApiExceptionHandler {
    * @return ResponseEntity with the appropriate error response.
    */
   @ExceptionHandler(value = {RuntimeException.class})
-  public ResponseEntity<Object> handleRuntimeException(RuntimeException runtimeException) {
+  public ResponseEntity<Object> handleRuntimeException(
+      RuntimeException runtimeException, WebRequest request) {
     log.error("Exception caught during processing", runtimeException);
+    sendSlackNotificationForProductSyncIfNeeded(runtimeException, request);
 
     if (runtimeException.getCause() instanceof BusinessException) {
       generateResponseEntityForApiException((BusinessException) runtimeException.getCause());
@@ -256,5 +287,88 @@ public class ApiExceptionHandler {
       exception.setErrorCode(errorCode == null ? SERVER_ERROR : errorCode);
       return HttpStatus.INTERNAL_SERVER_ERROR;
     }
+  }
+
+  /**
+   * Checks if the request path matches the product sync pattern and sends a Slack notification if
+   * it does.
+   *
+   * @param ex The exception that was thrown.
+   * @param request The web request.
+   */
+  private void sendSlackNotificationForProductSyncIfNeeded(Exception ex, WebRequest request) {
+    if (request instanceof ServletWebRequest) {
+      HttpServletRequest servletRequest = ((ServletWebRequest) request).getRequest();
+      String uri = servletRequest.getRequestURI();
+      String action = request.getParameter("action");
+      String correlationId =
+          servletRequest.getHeader("X-Correlation-ID"); // Get correlation ID from headers
+      String pattern = "/v0/tenants/{tenant}/sync/products/{productId}/versions/{version}";
+      if (pathMatcher.match(pattern, uri)) {
+        try {
+          Map<String, String> pathVariables = pathMatcher.extractUriTemplateVariables(pattern, uri);
+          String tenant = pathVariables.get("tenant");
+          String productId = pathVariables.get("productId");
+          int productVersion;
+          try {
+            productVersion = Integer.parseInt(pathVariables.get("version"));
+          } catch (NumberFormatException nfe) {
+            // Handle the conversion error or assign a default value.
+            productVersion = 0;
+          }
+          String slackMessage =
+              buildSlackMessageForProductSyncFailure(
+                  tenant, productId, productVersion, action, correlationId, ex.getMessage());
+          slackNotificationService.sendNotification(slackMessage);
+        } catch (Exception notificationException) {
+          // Don't let notification errors affect the main exception flow
+          log.error("Error sending Slack notification", notificationException);
+        }
+      }
+    }
+  }
+
+  /**
+   * Builds a Slack message using the provided variables. The resulting message will be plain text
+   * and wrapped inside triple-backticks.
+   *
+   * @param tenant Tenant.
+   * @param productId Product ID.
+   * @param productVersion Product version.
+   * @param action Action
+   * @param errorMessage Multi-line error message (e.g., stack trace).
+   * @return The formatted message ready to send to Slack.
+   */
+  private static String buildSlackMessageForProductSyncFailure(
+      String tenant,
+      String productId,
+      Integer productVersion,
+      String action,
+      String correlationId,
+      String errorMessage) {
+    StringBuilder sb = new StringBuilder();
+
+    sb.append("Prod Sync in Contentful Failed")
+        .append("\n\n")
+        .append("Tenant: ")
+        .append(tenant)
+        .append("\n")
+        .append("Product Id: ")
+        .append(productId)
+        .append("\n")
+        .append("Product Version: ")
+        .append(productVersion)
+        .append("\n")
+        .append("Action: ")
+        .append(action)
+        .append("\n")
+        .append("Correlation Id: ")
+        .append(correlationId)
+        .append("\n")
+        .append("Error Message: ")
+        .append(errorMessage)
+        .append("\n");
+
+    return sb.toString();
   }
 }

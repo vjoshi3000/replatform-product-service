@@ -44,25 +44,37 @@ public class ProductSyncService {
    *
    * @param productId Unique identifier of the product in PIM
    * @param version Product version number to synchronize
+   * @param action Action to perform
    * @param tenant Tenant identifier for content space isolation
    * @return ContentfulProductEntry The newly created product entry with merchandising data
    */
   @SneakyThrows
-  public ContentfulProductEntry syncProduct(String productId, Integer version, String tenant) {
-    PimProduct product = productOrchestrationService.getProduct(productId, version);
-    if (!isProductSyncEligible(product)) {
-      throw new BusinessException(
-          ErrorCode.BAD_REQUEST, "Unsuccessful sync attempt: Product not eligible for CMS sync");
-    }
-    ContentfulProductEntry oldProductEntry =
-        contentfulService.getProductByProductKey(productId, tenant);
-    ContentfulProductEntry newProductEntry = createProductEntry(product, tenant);
+  public ContentfulProductEntry syncProduct(
+      String productId, Integer version, String action, String tenant) {
 
-    if (oldProductEntry != null) {
-      copyMerchandisingFields(newProductEntry, oldProductEntry, tenant);
-    }
+    if (Objects.equals(action, "SetCurrent")) {
+      ContentfulProductEntry productEntry =
+          (ContentfulProductEntry)
+              contentfulService.fetchEntry(
+                  generateCustomProductEntryId(productId, String.valueOf(version)), tenant);
+      patchProductCurrentVersionToTrue(productEntry, tenant);
+      return productEntry;
+    } else {
+      PimProduct product = productOrchestrationService.getProduct(productId, version);
+      if (!isProductSyncEligible(product)) {
+        throw new BusinessException(
+            ErrorCode.BAD_REQUEST, "Unsuccessful sync attempt: Product not eligible for CMS sync");
+      }
+      ContentfulProductEntry oldProductEntry =
+          contentfulService.getProductByProductKey(productId, tenant);
+      ContentfulProductEntry newProductEntry = createProductEntry(product, tenant);
 
-    return newProductEntry;
+      if (oldProductEntry != null) {
+        copyMerchandisingFields(newProductEntry, oldProductEntry, tenant);
+      }
+
+      return newProductEntry;
+    }
   }
 
   /**
@@ -104,7 +116,11 @@ public class ProductSyncService {
     }
 
     productDraft.getFields().setAttributes(new LocalizedValue<>(attributeLinks));
-    return (ContentfulProductEntry) contentfulService.createEntry(productDraft, tenant);
+    return (ContentfulProductEntry)
+        contentfulService.createEntryWithCustomEntryId(
+            generateCustomProductEntryId(product.getProductId(), product.getVersion()),
+            productDraft,
+            tenant);
   }
 
   /**
@@ -247,6 +263,20 @@ public class ProductSyncService {
     return patchOps;
   }
 
+  public void patchProductCurrentVersionToTrue(ContentfulProductEntry productEntry, String tenant) {
+    ObjectMapper objectMapper = new ObjectMapper();
+    ArrayNode productPatchOps = objectMapper.createArrayNode();
+    ObjectNode patchOperation = objectMapper.createObjectNode();
+
+    patchOperation.put("op", "add");
+    patchOperation.put("path", "/fields/currentVersion/en-GB");
+    patchOperation.put("value", true);
+
+    productPatchOps.add(patchOperation);
+
+    contentfulService.patchAndPublishContentfulEntry(productEntry, productPatchOps, tenant);
+  }
+
   /**
    * Determines whether a product is eligible for synchronization based on its contextual status.
    *
@@ -274,5 +304,9 @@ public class ProductSyncService {
                     && contextualStatus.getContext() != null
                     && "Tradeprint".equals(contextualStatus.getContext().getMerchant())
                     && "GB".equals(contextualStatus.getContext().getCountry()));
+  }
+
+  private String generateCustomProductEntryId(String productKey, String version) {
+    return productKey + "-" + version;
   }
 }

@@ -42,6 +42,7 @@ cimpress:
         - /v0/validate/**
         - /v0/tenants/{tenant}/categories/**
         - /v0/tenants/{tenant}/index
+        - /v0/tenants/{tenant}/sync/**
         - /swagger*/**
         - /v3/api-docs/*
         - /v3/api-docs
@@ -72,6 +73,9 @@ contentful:
     url: https://api.contentful.com
   graphql:
     url: https://graphql.contentful.com/
+slack:
+  base-url: https://hooks.slack.com
+  webhook-url: /workflows/T0AH0C7PS/A059DT70WRF/461883470554104145/1kQhrIR3hdLx64AVya35AaFH
 
 
 springdoc:

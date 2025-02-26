@@ -94,6 +94,26 @@ public class ContentfulService {
   }
 
   /**
+   * Creates a new Contentful entry with custom EntryId from a draft.
+   *
+   * @param draft Entry draft with initialization data
+   * @param entryId Custom entry ID
+   * @param tenant Tenant identifier for target environment
+   * @return Created Contentful entry
+   */
+  @SneakyThrows
+  public ContentfulEntry createEntryWithCustomEntryId(
+      String entryId, ContentfulEntryDraft draft, String tenant) {
+    Response<ContentfulEntry> response =
+        contentfulClient
+            .createEntryWithCustomEntryId(entryId, tenant, draft.getEntryType(), draft)
+            .execute();
+    responseCodeHandler.throwErrorIfResponseNotOk(
+        response, ServiceNames.CONTENTFUL_SERVICE, "Failed to create Entry into contentful");
+    return response.body();
+  }
+
+  /**
    * Retrieves a Contentful entry by ID.
    *
    * @param entryId Contentful entry ID
@@ -104,7 +124,9 @@ public class ContentfulService {
   public ContentfulEntry fetchEntry(String entryId, String tenant) {
     Response<ContentfulEntry> response = contentfulClient.fetchEntry(entryId, tenant).execute();
     responseCodeHandler.throwErrorIfResponseNotOk(
-        response, ServiceNames.CONTENTFUL_SERVICE, "Failed to fetch entry from contentful");
+        response,
+        ServiceNames.CONTENTFUL_SERVICE,
+        "Failed to fetch entry with ID: " + entryId + " from Contentful");
     return response.body();
   }
 
@@ -171,7 +193,7 @@ public class ContentfulService {
       return null;
     }
 
-    return responseBody.getItems().get(1);
+    return responseBody.getItems().get(0);
   }
 
   private String buildGraphqlQuery(String entryId) {

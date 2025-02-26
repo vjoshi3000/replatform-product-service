@@ -2,6 +2,7 @@ package com.tradeprint.product.service.filters;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tradeprint.product.service.exceptions.ApiError;
+import jakarta.annotation.PostConstruct;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletRequest;
@@ -9,9 +10,13 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.PrintWriter;
+import java.util.Arrays;
+import java.util.List;
 import lombok.Data;
 import lombok.SneakyThrows;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 
 /**
@@ -23,8 +28,19 @@ import org.springframework.stereotype.Component;
 @Data
 public class CorrelationIdFilter implements Filter {
 
-  public static final String X_Correlation_ID = "X-Correlation-ID";
+  public static final String X_CORRELATION_ID = "X-Correlation-ID";
+
+  @Value("${cimpress.oauth.security.ignoredRoutesList}")
+  private String ignoredRoutesRaw;
+
+  private List<String> ignoredRoutes;
+
   private String correlationId;
+
+  @PostConstruct
+  public void init() {
+    this.ignoredRoutes = Arrays.asList(ignoredRoutesRaw.split("\\s*,\\s*"));
+  }
 
   /**
    * Checks the incoming request for the presence of the X-Correlation-ID header. If the header is
@@ -43,45 +59,57 @@ public class CorrelationIdFilter implements Filter {
     HttpServletRequest request = (HttpServletRequest) servletRequest;
     HttpServletResponse response = (HttpServletResponse) servletResponse;
 
-    ObjectMapper mapper = new ObjectMapper();
-    String correlationId = request.getHeader(X_Correlation_ID);
+    String requestUri = request.getRequestURI();
 
-    if (request.getRequestURI().startsWith("/api")
-        && (correlationId == null || correlationId.isBlank())) {
-      response.setContentType("application/json");
-      response.setStatus(HttpStatus.BAD_REQUEST.value());
-
-      ApiError apiError =
-          ApiError.builder()
-              .status(HttpStatus.BAD_REQUEST)
-              .message(
-                  String.format(
-                      "Required: request header \"%s\" field is not present", X_Correlation_ID))
-              .build();
-
-      PrintWriter out = response.getWriter();
-      out.println(mapper.writeValueAsString(apiError));
-      out.flush();
-    } else if (request.getRequestURI().startsWith("/api")
-        && (correlationId.length() < 8 || correlationId.length() > 256)) {
-      ApiError apiError =
-          ApiError.builder()
-              .status(HttpStatus.BAD_REQUEST)
-              .message(
-                  String.format(
-                      "Invalid %s -> (%s) Minimum length: 8 and Maximum: 256",
-                      X_Correlation_ID, correlationId))
-              .build();
-
-      response.setContentType("application/json");
-      response.setStatus(HttpStatus.BAD_REQUEST.value());
-      PrintWriter out = response.getWriter();
-      out.println(mapper.writeValueAsString(apiError));
-      out.flush();
-    } else {
-      this.correlationId = correlationId;
-      response.setHeader(X_Correlation_ID, correlationId);
+    if (isIgnoredRoute(requestUri)) {
       chain.doFilter(request, response);
+      return;
     }
+
+    ObjectMapper mapper = new ObjectMapper();
+    correlationId = request.getHeader(X_CORRELATION_ID);
+
+    if (correlationId == null || correlationId.isBlank()) {
+      sendErrorResponse(
+          response,
+          mapper,
+          String.format("Required: request header \"%s\" field is not present", X_CORRELATION_ID));
+      return;
+    }
+
+    if (correlationId.length() < 8 || correlationId.length() > 256) {
+      sendErrorResponse(
+          response,
+          mapper,
+          String.format(
+              "Invalid %s -> (%s) Minimum length: 8 and Maximum: 256",
+              X_CORRELATION_ID, correlationId));
+      return;
+    }
+    response.setHeader(X_CORRELATION_ID, correlationId);
+    chain.doFilter(request, response);
+  }
+
+  @SneakyThrows
+  private void sendErrorResponse(
+      HttpServletResponse response, ObjectMapper mapper, String message) {
+    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+    response.setStatus(HttpStatus.BAD_REQUEST.value());
+
+    ApiError apiError = ApiError.builder().status(HttpStatus.BAD_REQUEST).message(message).build();
+
+    PrintWriter out = response.getWriter();
+    out.println(mapper.writeValueAsString(apiError));
+    out.flush();
+  }
+
+  private boolean isIgnoredRoute(String requestUri) {
+    return ignoredRoutes.stream()
+        .anyMatch(
+            route -> {
+              String regex =
+                  route.replace("**", ".*"); // Convert "/v0/tenants/**" -> "/v0/tenants/.*"
+              return requestUri.matches(regex);
+            });
   }
 }

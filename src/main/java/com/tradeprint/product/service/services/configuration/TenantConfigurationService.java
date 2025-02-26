@@ -4,7 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tradeprint.product.service.exceptions.TenantConfigurationException;
 import com.tradeprint.product.service.models.config.TenantConfiguration;
-import com.tradeprint.product.service.utils.AwsSecretManager;
+import com.tradeprint.product.service.utils.aws.AwsSecretManager;
 import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.List;

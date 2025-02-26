@@ -49,7 +49,7 @@ public class OutgoingRequestCorrelationIdInterceptor implements Interceptor {
     }
 
     Request requestWithCorrelationId =
-        request.newBuilder().addHeader(CorrelationIdFilter.X_Correlation_ID, correlationID).build();
+        request.newBuilder().addHeader(CorrelationIdFilter.X_CORRELATION_ID, correlationID).build();
 
     return chain.proceed(requestWithCorrelationId);
   }

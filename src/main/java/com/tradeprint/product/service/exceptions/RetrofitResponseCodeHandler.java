@@ -25,7 +25,7 @@ public class RetrofitResponseCodeHandler {
    * @param customMessage A custom error message to include in the BusinessException.
    */
   @SneakyThrows
-  public void throwErrorIfRespnseNotOk(
+  public void throwErrorIfResponseNotOk(
       Response response, String serviceName, String customMessage) {
     if (!(response.code() >= 200 && response.code() <= 299)) {
       Details details = new Details();

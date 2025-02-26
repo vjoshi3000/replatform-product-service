@@ -41,7 +41,7 @@ public class CartEdoPriceEvaluationService {
 
     Response<CartEvaluation> cartEvaluationResponse =
         edoClient.getCartEvaluation(ECOMMERCE_DELIVERY_GROUP_ID, cartEvaluationDraft).execute();
-    retrofitResponseHandler.throwErrorIfRespnseNotOk(
+    retrofitResponseHandler.throwErrorIfResponseNotOk(
         cartEvaluationResponse, EDO_SERVICE.getServiceName(), null);
     CartEvaluation cartEvaluation = cartEvaluationResponse.body();
     return cartEvaluation.getDeliveryOptions();

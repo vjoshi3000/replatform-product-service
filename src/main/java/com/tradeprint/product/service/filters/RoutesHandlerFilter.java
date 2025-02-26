@@ -2,11 +2,13 @@ package com.tradeprint.product.service.filters;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tradeprint.product.service.exceptions.ApiError;
+import jakarta.annotation.PostConstruct;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.PrintWriter;
-import java.util.stream.Stream;
+import java.util.Arrays;
+import java.util.List;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,7 +33,14 @@ public class RoutesHandlerFilter extends RequestContextFilter {
   @Autowired private RequestMappingHandlerMapping requestMappingHandlerMapping;
 
   @Value("${cimpress.oauth.security.ignoredRoutesList}")
-  private String[] ignoredRoutes;
+  private String ignoredRoutesRaw;
+
+  private List<String> ignoredRoutes;
+
+  @PostConstruct
+  public void init() {
+    this.ignoredRoutes = Arrays.asList(ignoredRoutesRaw.split("\\s*,\\s*"));
+  }
 
   /**
    * Filters the incoming request and checks if it has a handler mapped to it. If no handler is
@@ -50,13 +59,10 @@ public class RoutesHandlerFilter extends RequestContextFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) {
 
-    boolean isIgnoreRoute =
-        Stream.of(ignoredRoutes).anyMatch((route) -> request.getRequestURI().startsWith(route));
-
     ObjectMapper mapper = new ObjectMapper();
     HandlerExecutionChain handlerExecutionChain = requestMappingHandlerMapping.getHandler(request);
 
-    if (handlerExecutionChain == null && !isIgnoreRoute) {
+    if (handlerExecutionChain == null && !isIgnoredRoute(request.getRequestURI())) {
       ApiError apiError =
           ApiError.builder()
               .status(HttpStatus.NOT_FOUND)
@@ -77,5 +83,15 @@ public class RoutesHandlerFilter extends RequestContextFilter {
     }
 
     filterChain.doFilter(request, response);
+  }
+
+  private boolean isIgnoredRoute(String requestUri) {
+    return ignoredRoutes.stream()
+        .anyMatch(
+            route -> {
+              String regex =
+                  route.replace("**", ".*"); // Convert "/v0/tenants/**" -> "/v0/tenants/.*"
+              return requestUri.matches(regex);
+            });
   }
 }

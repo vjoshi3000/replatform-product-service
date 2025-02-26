@@ -18,7 +18,7 @@ public class ProductConfigurationService {
 
   private final ProductConfigurationClient productConfigurationClient;
 
-  public String getProductConfigurationURL(
+  public String getProductConfigurationUrl(
       Map<String, Object> selections, String productKey, int version, int quantity) {
     try {
       Map<String, String> queryMap = buildSelections(selections, quantity);

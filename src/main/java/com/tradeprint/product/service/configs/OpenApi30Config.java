@@ -82,6 +82,8 @@ public class OpenApi30Config {
             List.of(
                 new Tag().name("Pricing").description("Operations related to Product pricing"),
                 new Tag().name("Indexing").description("Operations related to Product indexing"),
+                new Tag().name("Cms-Sync").description("Operations related to Product Sync"),
+                new Tag().name("Category").description("Operations related to Product Category"),
                 new Tag()
                     .name("Selection")
                     .description("Operations related to Product selection")));

@@ -1,7 +1,6 @@
 package com.tradeprint.product.service.utils.logger;
 
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
@@ -44,14 +43,15 @@ public class LoggingService {
     String correlationId =
         req.getHeader("X-Correlation-ID") != null ? req.getHeader("X-Correlation-ID") : "";
     log.info(
-        "Request: ||"
+        "Request: || "
             + correlationId
-            + "||"
+            + " || "
             + req.getMethod()
-            + "||"
+            + " || "
             + req.getRequestURI()
-            + "||\n\n"
-            + prepareLog(req));
+            + " ||\n"
+            + prepareLog(req)
+            + "\n");
   }
 
   /**
@@ -83,48 +83,49 @@ public class LoggingService {
    * @param res The HttpServletResponse object containing details of the HTTP request to log.
    * @param body object containing details of the POST/PUT request body.
    */
-  public void log(
-      HttpServletResponse res, Object body, String eTag, String requestUrl, long duration) {
-    JSONObject logObj = prepareJson(body);
-    logObj.put("status", res.getStatus());
-    logObj.put("URL", requestUrl);
-
-    String durationMessage = duration < 0 ? "" : "Duration(ms):" + duration;
-    if (res.getStatus() >= 200 && res.getStatus() <= 299) {
-      log.info(
-          "Response: ||"
-              + eTag
-              + "|| "
-              + requestUrl
-              + " ||"
-              + res.getStatus()
-              + durationMessage
-              + "||\n\n"
-              + logObj);
-    } else if (res.getStatus() >= 500) {
-      log.error(
-          "Response: ||"
-              + eTag
-              + "|| "
-              + requestUrl
-              + " ||"
-              + res.getStatus()
-              + durationMessage
-              + "||\n\n"
-              + logObj);
-    } else {
-      log.warn(
-          "Response: ||"
-              + eTag
-              + "|| "
-              + requestUrl
-              + " ||"
-              + res.getStatus()
-              + durationMessage
-              + "||\n\n"
-              + logObj);
-    }
-  }
+  //  public void log(
+  //      HttpServletResponse res, Object body, String eTag, String requestUrl, long duration)
+  //  {
+  //    JSONObject logObj = prepareJson(body);
+  //    logObj.put("status", res.getStatus());
+  //    logObj.put("URL", requestUrl);
+  //
+  //    String durationMessage = duration < 0 ? "" : "Duration(ms):" + duration;
+  //    if (res.getStatus() >= 200 && res.getStatus() <= 299) {
+  //      log.info(
+  //          "Response: ||"
+  //              + eTag
+  //              + "|| "
+  //              + requestUrl
+  //              + " ||"
+  //              + res.getStatus()
+  //              + durationMessage
+  //              + "||\n\n"
+  //              + logObj);
+  //    } else if (res.getStatus() >= 500) {
+  //      log.error(
+  //          "Response: ||"
+  //              + eTag
+  //              + "|| "
+  //              + requestUrl
+  //              + " ||"
+  //              + res.getStatus()
+  //              + durationMessage
+  //              + "||\n\n"
+  //              + logObj);
+  //    } else {
+  //      log.warn(
+  //          "Response: ||"
+  //              + eTag
+  //              + "|| "
+  //              + requestUrl
+  //              + " ||"
+  //              + res.getStatus()
+  //              + durationMessage
+  //              + "||\n\n"
+  //              + logObj);
+  //    }
+  //  }
 
   /**
    * Logs details from the okhttp's Request.
@@ -153,19 +154,20 @@ public class LoggingService {
       String correlationId = req.header("X-Correlation-ID");
       String correlationIdLogMessage =
           correlationId != null && !correlationId.isBlank()
-              ? String.format("%s||", correlationId)
+              ? String.format("%s || ", correlationId)
               : "";
 
       log.info(
-          "Request: ||"
+          "Request: || "
               + eTag
-              + "||"
+              + " || "
               + correlationIdLogMessage
               + req.method()
-              + "||"
+              + " || "
               + req.url()
-              + "||\n\n"
-              + logReq);
+              + " ||\n"
+              + logReq
+              + "\n");
     } catch (IOException exception) {
       log.error("Request: ||" + eTag + "||\n\n" + exception.getMessage());
     }
@@ -177,7 +179,13 @@ public class LoggingService {
    * @param body object containing details of the POST/PUT request body.
    * @param status status code for okhttp's Response.
    */
-  public void log(String body, int status, String eTag, Long duration, String requestUrl) {
+  public void log(
+      String body,
+      int status,
+      String eTag,
+      String correlationId,
+      Long duration,
+      String requestUrl) {
     JSONObject logReq = null;
     if (body != null) {
       logReq = prepareJson(body);
@@ -189,18 +197,24 @@ public class LoggingService {
     logReq.put("type", "response");
     logReq.put("status", status);
     logReq.put("URL", requestUrl);
+    String correlationIdLogMessage =
+        correlationId != null && !correlationId.isBlank()
+            ? String.format("%s || ", correlationId)
+            : "";
     log.info(
-        "Response: ||"
+        "Response: || "
             + eTag
-            + "|| "
+            + " || "
+            + correlationIdLogMessage
             + requestUrl
-            + " ||"
+            + " || "
             + status
-            + "||"
-            + "Duration(ms):"
+            + " || "
+            + "Duration(ms): "
             + duration
-            + "     \n\n"
-            + logReq);
+            + "  \n"
+            + logReq
+            + "\n");
   }
 
   /**
@@ -219,8 +233,9 @@ public class LoggingService {
 
   public JSONObject prepareJson(Object logObj) {
     JSONObject logJson = new JSONObject();
-    log.info(
-        "Log Obj before json prep , Class => " + logObj.getClass() + ", ToString => " + logObj);
+    //    log.info(
+    //        "Log Obj before json prep , Class => " + logObj.getClass() + ", ToString => " +
+    // logObj);
     if (logObj instanceof String) {
       try {
         JSONObject body = new JSONObject((String) logObj);

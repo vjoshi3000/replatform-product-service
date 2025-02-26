@@ -41,7 +41,7 @@ public class AlgoliaIndexingService implements IndexingService {
 
       String indexName = algoliaClientFactory.getIndexName(tenant);
 
-      JSONObject contentfulEntry = contentfulService.fetchEntry(request.getObjectId(), tenant);
+      JSONObject contentfulEntry = contentfulService.queryEntry(request.getObjectId(), tenant);
       if (contentfulEntry == null
           || !contentfulEntry.has("data")
           || contentfulEntry.get("data") == null) {

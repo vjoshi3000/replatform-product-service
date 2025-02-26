@@ -37,6 +37,7 @@ import com.tradeprint.product.service.services.website.WebsitePricingService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Currency;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -250,6 +251,15 @@ public class V5PricingService implements PricingService {
                         .build();
                 pricePerServices.add(pricePerService);
               });
+      // Sorting based on the earliest expectedDeliveryDate in each PricePerService
+      pricePerServices.sort(
+          Comparator.comparing(
+              service ->
+                  service.getPricePerQuantity().stream()
+                      .map(PricePerQuantity::getExpectedDeliveryDate)
+                      .min(Comparator.naturalOrder())
+                      .orElse(""),
+              Comparator.reverseOrder()));
       return PriceGridResponse.builder()
           .pricePerService(pricePerServices)
           .currency(currency)
@@ -296,7 +306,7 @@ public class V5PricingService implements PricingService {
       DraftProduct productConfiguration, int quantity) {
 
     String configURL =
-        productConfigurationService.getProductConfigurationURL(
+        productConfigurationService.getProductConfigurationUrl(
             productConfiguration.getSelections(),
             productConfiguration.getKey(),
             productConfiguration.getVersion(),

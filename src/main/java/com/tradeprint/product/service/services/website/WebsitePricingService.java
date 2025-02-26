@@ -29,7 +29,7 @@ public class WebsitePricingService {
     try {
       Response<WebsitePricingResponse> response =
           websitePricingServiceClient.calculateCartPriceQuote(APPLICATION_NAME, request).execute();
-      retrofitErrorHandler.throwErrorIfRespnseNotOk(
+      retrofitErrorHandler.throwErrorIfResponseNotOk(
           response, WEBSITE_PRICING_SERVICE.getServiceName(), null);
       return response.body();
     } catch (IOException e) {

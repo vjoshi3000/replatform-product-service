@@ -8,246 +8,164 @@ import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.tradeprint.product.service.clients.retrofit.CimpressOauthClient;
 import com.tradeprint.product.service.clients.retrofit.CommercetoolsClient;
 import com.tradeprint.product.service.clients.retrofit.CommercetoolsOauthClient;
+import com.tradeprint.product.service.clients.retrofit.ContentfulClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulGraphqlClient;
 import com.tradeprint.product.service.clients.retrofit.EcommerceDeliveryOptionClient;
 import com.tradeprint.product.service.clients.retrofit.ProductConfigurationClient;
+import com.tradeprint.product.service.clients.retrofit.ProductOrchestrationClient;
 import com.tradeprint.product.service.clients.retrofit.ProductSelectorApiClient;
+import com.tradeprint.product.service.clients.retrofit.SlackApiClient;
 import com.tradeprint.product.service.clients.retrofit.WebsitePricingServiceClient;
+import com.tradeprint.product.service.interceptors.ContentfulAuthInterceptor;
 import com.tradeprint.product.service.interceptors.CoreAuthInterceptor;
 import com.tradeprint.product.service.interceptors.CtoolsAuthInterceptor;
 import com.tradeprint.product.service.interceptors.OkhttpInterceptor;
 import com.tradeprint.product.service.interceptors.OutgoingRequestCorrelationIdInterceptor;
 import com.tradeprint.product.service.models.commercetools.Category;
+import com.tradeprint.product.service.models.contentful.ContentfulEntry;
 import com.tradeprint.product.service.models.serializer.CategoryArraySerializer;
+import com.tradeprint.product.service.models.serializer.ContentfulEntryDeserializer;
 import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
+import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import retrofit2.Retrofit;
 import retrofit2.converter.jackson.JacksonConverterFactory;
 
-/** Configuration class for setting up Retrofit clients and related configurations. */
+/**
+ * Configuration class responsible for setting up Retrofit clients with necessary interceptors and
+ * HTTP configurations.
+ */
 @Configuration
+@RequiredArgsConstructor
 public class RetrofitConfiguration {
 
   private final OkhttpInterceptor interceptor;
-
-  @Autowired private OutgoingRequestCorrelationIdInterceptor correlationIdInterceptor;
-
-  public RetrofitConfiguration(OkhttpInterceptor interceptor) {
-    this.interceptor = interceptor;
-  }
+  private final OutgoingRequestCorrelationIdInterceptor correlationIdInterceptor;
 
   /**
-   * Configures and provides a Retrofit client for the Cimpress OAuth Client API.
+   * Creates a configured OkHttpClient instance with the given interceptors.
    *
-   * @param cimpressAuthUrl Base URL for Cimpress API.
-   * @return CimpressOauthClient configured with Retrofit.
+   * @param additionalInterceptors Optional additional interceptors to be added.
+   * @return Configured OkHttpClient instance.
    */
-  @Bean
-  CimpressOauthClient provideCimpressOauthClient(
-      @Value("${cimpress.oauth.base.url}") String cimpressAuthUrl) {
-
-    OkHttpClient httpClient =
-        new OkHttpClient.Builder()
-            .addInterceptor(interceptor)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build();
-
-    Retrofit retrofit =
-        new Retrofit.Builder()
-            .baseUrl(cimpressAuthUrl)
-            .addConverterFactory(JacksonConverterFactory.create())
-            .client(httpClient)
-            .build();
-
-    return retrofit.create(CimpressOauthClient.class);
-  }
-
-  /**
-   * Configures and provides a Retrofit client for the Commercetools OAuth API.
-   *
-   * @param mapper ObjectMapper for JSON serialization/deserialization.
-   * @param ctoolsAuthUrl URL for Commercetools OAuth API.
-   * @return CommercetoolsOauthClient configured with Retrofit.
-   */
-  @Bean
-  CommercetoolsOauthClient provideCommercetoolsOauthClient(
-      ObjectMapper mapper, @Value("${commercetools.auth.url}") String ctoolsAuthUrl) {
-
-    OkHttpClient httpClient =
+  private OkHttpClient createHttpClient(Interceptor... additionalInterceptors) {
+    OkHttpClient.Builder builder =
         new OkHttpClient.Builder()
             .addInterceptor(correlationIdInterceptor)
-            .addInterceptor(this.interceptor)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build();
+            .addInterceptor(interceptor)
+            .readTimeout(30, TimeUnit.SECONDS);
 
-    Retrofit retrofit =
-        new Retrofit.Builder()
-            .baseUrl(ctoolsAuthUrl)
-            .addConverterFactory(JacksonConverterFactory.create(mapper))
-            .client(httpClient)
-            .build();
+    for (Interceptor additionalInterceptor : additionalInterceptors) {
+      builder.addInterceptor(additionalInterceptor);
+    }
 
-    return retrofit.create(CommercetoolsOauthClient.class);
+    return builder.build();
+  }
+
+  /**
+   * Creates a configured Retrofit instance with Jackson support.
+   *
+   * @param baseUrl The base URL for the service.
+   * @param client The OkHttpClient instance to be used.
+   * @return Configured Retrofit instance.
+   */
+  private Retrofit createRetrofit(String baseUrl, OkHttpClient client) {
+    return new Retrofit.Builder()
+        .baseUrl(baseUrl)
+        .addConverterFactory(JacksonConverterFactory.create(provideObjectMapper()))
+        .client(client)
+        .build();
+  }
+
+  @Bean
+  CimpressOauthClient provideCimpressOauthClient(@Value("${cimpress.oauth.base.url}") String url) {
+    return createRetrofit(url, createHttpClient()).create(CimpressOauthClient.class);
+  }
+
+  @Bean
+  CommercetoolsOauthClient provideCommercetoolsOauthClient(
+      @Value("${commercetools.auth.url}") String url) {
+    return createRetrofit(url, createHttpClient()).create(CommercetoolsOauthClient.class);
   }
 
   @Bean
   CommercetoolsClient provideCommercetoolsClient(
       CtoolsAuthInterceptor ctoolsAuthInterceptor,
-      ObjectMapper mapper,
       @Value("${commercetools.base.url}") String ctoolsUrl) {
-
-    OkHttpClient httpClient =
-        new OkHttpClient.Builder()
-            .addInterceptor(correlationIdInterceptor)
-            .addInterceptor(ctoolsAuthInterceptor)
-            .addInterceptor(this.interceptor)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build();
-
-    Retrofit retrofit =
-        new Retrofit.Builder()
-            .baseUrl(ctoolsUrl)
-            .addConverterFactory(JacksonConverterFactory.create(mapper))
-            .client(httpClient)
-            .build();
-
-    return retrofit.create(CommercetoolsClient.class);
+    return createRetrofit(ctoolsUrl, createHttpClient(ctoolsAuthInterceptor))
+        .create(CommercetoolsClient.class);
   }
 
   @Bean
   EcommerceDeliveryOptionClient provideEDOClient(
-      CoreAuthInterceptor authInterceptor,
-      ObjectMapper mapper,
-      @Value("${ecommerce.delivery.options}") String url) {
-
-    OkHttpClient httpClient =
-        new OkHttpClient.Builder()
-            .addInterceptor(authInterceptor)
-            .addInterceptor(interceptor)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build();
-
-    Retrofit retrofit =
-        new Retrofit.Builder()
-            .baseUrl(url)
-            .addConverterFactory(JacksonConverterFactory.create(mapper))
-            .client(httpClient)
-            .build();
-
-    return retrofit.create(EcommerceDeliveryOptionClient.class);
+      @Value("${ecommerce.delivery.options}") String url, CoreAuthInterceptor coreAuthInterceptor) {
+    return createRetrofit(url, createHttpClient(coreAuthInterceptor))
+        .create(EcommerceDeliveryOptionClient.class);
   }
 
   @Bean
   ProductConfigurationClient provideProductConfigurationClient(
-      CoreAuthInterceptor authInterceptor,
-      ObjectMapper mapper,
-      @Value("${product.configuration-service}") String productConfigurationBaseUrl) {
-
-    OkHttpClient httpClient =
-        new OkHttpClient.Builder()
-            .addInterceptor(authInterceptor)
-            .addInterceptor(interceptor)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build();
-
-    Retrofit retrofit =
-        new Retrofit.Builder()
-            .baseUrl(productConfigurationBaseUrl)
-            .addConverterFactory(JacksonConverterFactory.create(mapper))
-            .client(httpClient)
-            .build();
-
-    return retrofit.create(ProductConfigurationClient.class);
+      @Value("${product.configuration-service}") String url,
+      CoreAuthInterceptor coreAuthInterceptor) {
+    return createRetrofit(url, createHttpClient(coreAuthInterceptor))
+        .create(ProductConfigurationClient.class);
   }
 
   @Bean
-  WebsitePricingServiceClient provideWebsitePricingClient(
-      CoreAuthInterceptor authInterceptor,
-      ObjectMapper mapper,
-      @Value("${product.catalog.url}") String url) {
-
-    OkHttpClient httpClient =
-        new OkHttpClient.Builder()
-            .addInterceptor(authInterceptor)
-            .addInterceptor(interceptor)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build();
-
-    Retrofit retrofit =
-        new Retrofit.Builder()
-            .baseUrl(url)
-            .addConverterFactory(JacksonConverterFactory.create(mapper))
-            .client(httpClient)
-            .build();
-
-    return retrofit.create(WebsitePricingServiceClient.class);
+  WebsitePricingServiceClient provideWebsitePricingServiceClient(
+      @Value("${product.catalog.url}") String url, CoreAuthInterceptor coreAuthInterceptor) {
+    return createRetrofit(url, createHttpClient(coreAuthInterceptor))
+        .create(WebsitePricingServiceClient.class);
   }
 
-  // TODO: Please Ignore this part. This will soon be deprecated as FE will no longer use this
-  // Endpoint.
   @Bean
   ProductSelectorApiClient provideProductSelectorApiClient(
-      CoreAuthInterceptor authInterceptor,
-      ObjectMapper objectMapper,
-      @Value("${product.selector}") String url) {
-    OkHttpClient httpClient =
-        new OkHttpClient.Builder()
-            .addInterceptor(authInterceptor)
-            .addInterceptor(interceptor)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build();
-
-    Retrofit retrofit =
-        new Retrofit.Builder()
-            .baseUrl(url)
-            .addConverterFactory(JacksonConverterFactory.create(objectMapper))
-            .client(httpClient)
-            .build();
-
-    return retrofit.create(ProductSelectorApiClient.class);
+      @Value("${product.selector}") String url, CoreAuthInterceptor coreAuthInterceptor) {
+    return createRetrofit(url, createHttpClient(coreAuthInterceptor))
+        .create(ProductSelectorApiClient.class);
   }
 
   @Bean
   ContentfulGraphqlClient provideContentfulGraphqlClient(
-      ObjectMapper mapper, @Value("${contentful.graphql.url}") String url) {
-
-    OkHttpClient httpClient =
-        new OkHttpClient.Builder()
-            .addInterceptor(interceptor)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build();
-
-    Retrofit retrofit =
-        new Retrofit.Builder()
-            .baseUrl(url)
-            .addConverterFactory(JacksonConverterFactory.create(mapper))
-            .client(httpClient)
-            .build();
-
-    return retrofit.create(ContentfulGraphqlClient.class);
+      @Value("${contentful.graphql.url}") String url) {
+    return createRetrofit(url, createHttpClient()).create(ContentfulGraphqlClient.class);
   }
 
-  /**
-   * Creates an {@link ObjectMapper} bean with specific configuration for JSON processing. Disables
-   * failing on unknown properties and sets visibility for fields.
-   *
-   * @return an {@link ObjectMapper} instance
-   */
+  @Bean
+  ContentfulClient provideContentfulClient(
+      @Value("${contentful.base.url}") String url,
+      ContentfulAuthInterceptor contentfulAuthInterceptor) {
+    return createRetrofit(url, createHttpClient(contentfulAuthInterceptor))
+        .create(ContentfulClient.class);
+  }
+
+  @Bean
+  ProductOrchestrationClient provideProductOrchestrationClient(
+      @Value("${product.orchestration-service}") String url,
+      CoreAuthInterceptor coreAuthInterceptor) {
+    return createRetrofit(url, createHttpClient(coreAuthInterceptor))
+        .create(ProductOrchestrationClient.class);
+  }
+
+  @Bean
+  SlackApiClient provideSlackApiClient(@Value("${slack.base-url}") String url) {
+    return createRetrofit(url, createHttpClient()).create(SlackApiClient.class);
+  }
+
   @Bean
   ObjectMapper provideObjectMapper() {
     ObjectMapper mapper = new ObjectMapper();
     mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     mapper.setVisibility(
         VisibilityChecker.Std.defaultInstance().withFieldVisibility(JsonAutoDetect.Visibility.ANY));
-
-    SimpleModule module = new SimpleModule(); // Create a module for custom serialization
-    module.addSerializer(
-        Category[].class, new CategoryArraySerializer()); // Register the custom serializer
-    mapper.registerModule(module); // Register the module to the ObjectMapper
+    SimpleModule module = new SimpleModule();
+    module.addSerializer(Category[].class, new CategoryArraySerializer());
+    module.addDeserializer(ContentfulEntry.class, new ContentfulEntryDeserializer());
+    mapper.registerModule(module);
 
     return mapper;
   }

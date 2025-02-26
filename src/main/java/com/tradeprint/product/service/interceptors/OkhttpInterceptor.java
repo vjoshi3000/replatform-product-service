@@ -1,7 +1,10 @@
 package com.tradeprint.product.service.interceptors;
 
+import com.tradeprint.product.service.filters.CorrelationIdFilter;
 import com.tradeprint.product.service.utils.logger.LoggingService;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.Interceptor;
 import okhttp3.Request;
@@ -14,12 +17,10 @@ import org.springframework.stereotype.Component;
 /** Interceptor to log request/response for all the outgoing http calls. */
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class OkhttpInterceptor implements Interceptor {
-  private final LoggingService loggingService;
 
-  public OkhttpInterceptor(LoggingService loggingService) {
-    this.loggingService = loggingService;
-  }
+  private final LoggingService loggingService;
 
   /**
    * Intercepts the HTTP request and response for logging purposes.
@@ -32,29 +33,39 @@ public class OkhttpInterceptor implements Interceptor {
   @NotNull
   @Override
   public Response intercept(@NotNull Chain chain) throws IOException {
-    long start = System.currentTimeMillis();
+    long startTime = System.currentTimeMillis();
     Request request = chain.request();
-    String eTag = RandomStringUtils.random(16, true, false).toLowerCase();
-    this.loggingService.log(request, eTag);
-    Response response = chain.proceed(request);
-    long end = System.currentTimeMillis();
-    ResponseBody responseBody = response.body();
+    String eTag = generateETag();
 
+    loggingService.log(request, eTag);
+    Response response = chain.proceed(request);
+    long duration = System.currentTimeMillis() - startTime;
+    ResponseBody responseBody = response.body();
+    String correlationId = response.header(CorrelationIdFilter.X_CORRELATION_ID);
     if (responseBody != null) {
       String responseBodyString = responseBody.string();
       // Since calling responseBody.string() closes the response body,
       // we need to create a new response body and set it back to the response
-      response =
-          response
-              .newBuilder()
-              .body(ResponseBody.create(responseBody.contentType(), responseBodyString.getBytes()))
-              .build();
-      log.info("Response Body before calling logging service" + responseBodyString);
+      ResponseBody newResponseBody =
+          ResponseBody.create(
+              responseBody.contentType(), responseBodyString.getBytes(StandardCharsets.UTF_8));
+      response = response.newBuilder().body(newResponseBody).build();
+
       loggingService.log(
-          responseBodyString, response.code(), eTag, end - start, request.url().toString());
+          responseBodyString,
+          response.code(),
+          eTag,
+          correlationId,
+          duration,
+          request.url().toString());
     } else {
-      loggingService.log(null, response.code(), eTag, request.url().toString(), end - start);
+      loggingService.log(
+          null, response.code(), eTag, correlationId, duration, request.url().toString());
     }
     return response;
+  }
+
+  private String generateETag() {
+    return RandomStringUtils.random(16, true, false).toLowerCase();
   }
 }

@@ -2,52 +2,201 @@ package com.tradeprint.product.service.services.contentful;
 
 import static com.tradeprint.product.service.enums.ServiceNames.CONTENTFUL_SERVICE;
 
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.tradeprint.product.service.clients.retrofit.ContentfulClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulGraphqlClient;
+import com.tradeprint.product.service.constant.ServiceNames;
 import com.tradeprint.product.service.exceptions.RetrofitResponseCodeHandler;
 import com.tradeprint.product.service.models.config.TenantConfiguration;
+import com.tradeprint.product.service.models.contentful.ContentfulEntry;
+import com.tradeprint.product.service.models.contentful.ContentfulEntryDraft;
+import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
+import com.tradeprint.product.service.models.contentful.ContentfulProductQuery;
 import com.tradeprint.product.service.services.configuration.TenantConfigurationService;
-import java.io.IOException;
+import com.tradeprint.product.service.utils.contentful.ContentfulQueryBuilder;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import okhttp3.MediaType;
+import okhttp3.RequestBody;
 import okhttp3.ResponseBody;
 import org.json.JSONObject;
 import org.springframework.stereotype.Service;
 import retrofit2.Response;
 
+/**
+ * Service handling all Contentful CMS interactions including entry management and version control.
+ * <br>
+ * Provides methods for CRUD operations, patching, publishing, and querying product entries in
+ * Contentful.
+ */
 @Service
 @Slf4j
 @RequiredArgsConstructor
 public class ContentfulService {
 
   private final ContentfulGraphqlClient contentfulGraphqlClient;
+  private final ContentfulClient contentfulClient;
   private final TenantConfigurationService configurationService;
   private final RetrofitResponseCodeHandler responseCodeHandler;
 
-  public JSONObject fetchEntry(String entryId, String tenant) {
-    try {
-      TenantConfiguration config = configurationService.getTenantConfiguration(tenant);
+  @SneakyThrows
+  public JSONObject queryEntry(String entryId, String tenant) {
 
-      String contentfulApiKey = config.getContentfulApiKey();
-      String contentfulSpaceId = config.getContentfulSpaceId();
-      String contentfulEnvironment = config.getContentfulEnvironment();
-      String query = buildGraphQLQuery(entryId);
+    TenantConfiguration config = configurationService.getTenantConfiguration(tenant);
 
-      Response<ResponseBody> response =
-          contentfulGraphqlClient
-              .fetchEntry(
-                  contentfulSpaceId, contentfulEnvironment, "Bearer " + contentfulApiKey, query)
-              .execute();
-      responseCodeHandler.throwErrorIfRespnseNotOk(
-          response, CONTENTFUL_SERVICE.serviceName, "Failed to fetch Contentful entry");
-      String jsonString = response.body().string();
-      return new JSONObject(jsonString);
-    } catch (IOException e) {
-      log.error("Error fetching entry from Contentful for entryId: {}", entryId, e);
-      throw new RuntimeException("Failed to fetch Contentful entry", e);
-    }
+    String contentfulApiKey = config.getContentfulApiKey();
+    String contentfulSpaceId = config.getContentfulSpaceId();
+    String contentfulEnvironment = config.getContentfulEnvironment();
+    String query = buildGraphqlQuery(entryId);
+
+    Response<ResponseBody> response =
+        contentfulGraphqlClient
+            .fetchEntry(
+                contentfulSpaceId, contentfulEnvironment, "Bearer " + contentfulApiKey, query)
+            .execute();
+    responseCodeHandler.throwErrorIfResponseNotOk(
+        response, CONTENTFUL_SERVICE.serviceName, "Failed to fetch Contentful entry");
+    String jsonString = response.body().string();
+    return new JSONObject(jsonString);
   }
 
-  private String buildGraphQLQuery(String entryId) {
+  /**
+   * Applies patch operations and publishes an entry in one transaction.
+   *
+   * @param entry Entry to modify
+   * @param patchOps JSON patch operations array
+   * @param tenant Tenant identifier for space configuration
+   */
+  @SneakyThrows
+  public void patchAndPublishContentfulEntry(
+      ContentfulEntry entry, ArrayNode patchOps, String tenant) {
+    int currentVersion = entry.getVersion();
+    patchContentfulEntry(entry.getId(), patchOps, entry.getContentTypeId(), currentVersion, tenant);
+    publishEntry(entry.getId(), currentVersion + 1, tenant);
+  }
+
+  /**
+   * Creates a new Contentful entry from a draft.
+   *
+   * @param draft Entry draft with initialization data
+   * @param tenant Tenant identifier for target environment
+   * @return Created Contentful entry
+   */
+  @SneakyThrows
+  public ContentfulEntry createEntry(ContentfulEntryDraft draft, String tenant) {
+    Response<ContentfulEntry> response =
+        contentfulClient.createEntry(tenant, draft.getEntryType(), draft).execute();
+    responseCodeHandler.throwErrorIfResponseNotOk(
+        response, ServiceNames.CONTENTFUL_SERVICE, "Failed to create Entry into contentful");
+    return response.body();
+  }
+
+  /**
+   * Creates a new Contentful entry with custom EntryId from a draft.
+   *
+   * @param draft Entry draft with initialization data
+   * @param entryId Custom entry ID
+   * @param tenant Tenant identifier for target environment
+   * @return Created Contentful entry
+   */
+  @SneakyThrows
+  public ContentfulEntry createEntryWithCustomEntryId(
+      String entryId, ContentfulEntryDraft draft, String tenant) {
+    Response<ContentfulEntry> response =
+        contentfulClient
+            .createEntryWithCustomEntryId(entryId, tenant, draft.getEntryType(), draft)
+            .execute();
+    responseCodeHandler.throwErrorIfResponseNotOk(
+        response, ServiceNames.CONTENTFUL_SERVICE, "Failed to create Entry into contentful");
+    return response.body();
+  }
+
+  /**
+   * Retrieves a Contentful entry by ID.
+   *
+   * @param entryId Contentful entry ID
+   * @param tenant Tenant identifier for space configuration
+   * @return Full entry data
+   */
+  @SneakyThrows
+  public ContentfulEntry fetchEntry(String entryId, String tenant) {
+    Response<ContentfulEntry> response = contentfulClient.fetchEntry(entryId, tenant).execute();
+    responseCodeHandler.throwErrorIfResponseNotOk(
+        response,
+        ServiceNames.CONTENTFUL_SERVICE,
+        "Failed to fetch entry with ID: " + entryId + " from Contentful");
+    return response.body();
+  }
+
+  /**
+   * Publishes an entry to make it publicly available.
+   *
+   * @param entryId Contentful entry ID
+   * @param version Entry version to publish
+   * @param tenant Tenant identifier for environment
+   */
+  @SneakyThrows
+  public void publishEntry(String entryId, Integer version, String tenant) {
+    Response<ResponseBody> response =
+        contentfulClient.publishEntry(entryId, tenant, version).execute();
+    responseCodeHandler.throwErrorIfResponseNotOk(
+        response, ServiceNames.CONTENTFUL_SERVICE, "Failed To publish entry into contentful");
+  }
+
+  /**
+   * Applies JSON patch operations to an existing entry.
+   *
+   * @param entryId Target entry ID
+   * @param patchOps JSON patch operations array
+   * @param contentType Content type ID for validation
+   * @param version Current entry version for optimistic locking
+   * @param tenant Tenant configuration identifier
+   */
+  @SneakyThrows
+  public void patchContentfulEntry(
+      String entryId, ArrayNode patchOps, String contentType, int version, String tenant) {
+    RequestBody patchBody =
+        RequestBody.create(patchOps.toString(), MediaType.get("application/json-patch+json"));
+
+    Response<ResponseBody> response =
+        contentfulClient.patchEntry(entryId, tenant, contentType, version, patchBody).execute();
+    responseCodeHandler.throwErrorIfResponseNotOk(
+        response, ServiceNames.CONTENTFUL_SERVICE, "Failed to update contentful Entry");
+  }
+
+  /**
+   * Retrieves the previous version of a product entry.
+   *
+   * @param productKey Product identifier key
+   * @param tenant Tenant space configuration
+   * @return Previous product version entry or null if none exists
+   */
+  @SneakyThrows
+  public ContentfulProductEntry getProductByProductKey(String productKey, String tenant) {
+    Map<String, Object> queryParams =
+        new ContentfulQueryBuilder()
+            .contentType("product")
+            .filterByField("productKey", productKey)
+            .orderBy("productVersion", true) // Descending order
+            .limit(1)
+            .build();
+
+    Response<ContentfulProductQuery> response =
+        contentfulClient.queryContentful(tenant, queryParams).execute();
+    responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", null);
+    ContentfulProductQuery responseBody = response.body();
+
+    if (responseBody == null || responseBody.getTotal() < 1 || responseBody.getItems().isEmpty()) {
+      log.info("No product exist with productKey : {}", productKey);
+      return null;
+    }
+
+    return responseBody.getItems().get(0);
+  }
+
+  private String buildGraphqlQuery(String entryId) {
     return "query { ProductPage: productPage(id: \""
         + entryId
         + "\", locale: \"en-GB\") { "

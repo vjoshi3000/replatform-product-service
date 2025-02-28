@@ -35,7 +35,7 @@ cimpress:
       url: 'https://oauth.cimpress.io/'
     grant_type: client_credentials
     security:
-      ignoredRoutesList: '/swagger-ui/**,/swagger**,/v3/api-docs,/v3/api-docs/**,/health,/favicon.ico,/v0/pricing,/v0/tenants/**'
+      ignoredRoutesList: '/swagger-ui/**,/swagger**,/v3/api-docs,/v3/api-docs/**,/health,/favicon.ico,/v0/pricing,/v0/tenants/**,/v0/validate/**'
       ignoredRoutes:
         - /swagger-ui/**
         - /v0/pricing

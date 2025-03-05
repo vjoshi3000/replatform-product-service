@@ -104,6 +104,7 @@ public class ProductSyncService {
             ContentfulAttributeValueDraft valueDraft = new ContentfulAttributeValueDraft(value);
             ContentfulAttributeValueEntry valueEntry =
                 (ContentfulAttributeValueEntry) contentfulService.createEntry(valueDraft, tenant);
+            contentfulService.publishEntry(valueEntry.getId(), valueEntry.getVersion(), tenant);
             attributeValueLinks.add(new ContentfulContentType(valueEntry.getSys().getId()));
           }
         }
@@ -111,6 +112,7 @@ public class ProductSyncService {
         attributeDraft.getFields().setAttributeValues(new LocalizedValue<>(attributeValueLinks));
         ContentfulAttributeEntry attributeEntry =
             (ContentfulAttributeEntry) contentfulService.createEntry(attributeDraft, tenant);
+        contentfulService.publishEntry(attributeEntry.getId(), attributeEntry.getVersion(), tenant);
         attributeLinks.add(new ContentfulContentType(attributeEntry.getSys().getId()));
       }
     }
@@ -144,13 +146,13 @@ public class ProductSyncService {
       return;
     }
 
-    Map<String, ContentfulAttributeEntry> oldAttributes = mapOldAttributes(oldProduct, tenant);
+    Map<String, ContentfulAttributeEntry> oldAttributesMap = mapOldAttributes(oldProduct, tenant);
     for (ContentfulContentType attrLink : newProduct.getAttributes()) {
       ContentfulAttributeEntry newAttr =
           (ContentfulAttributeEntry)
               contentfulService.fetchEntry(attrLink.getSys().getId(), tenant);
 
-      ContentfulAttributeEntry oldAttr = oldAttributes.get(newAttr.getAttributeName());
+      ContentfulAttributeEntry oldAttr = oldAttributesMap.get(newAttr.getAttributeName());
       if (oldAttr != null) {
         ArrayNode attrPatchOps =
             buildPatchOperations(oldAttr, FieldExclusions.ATTRIBUTE.getFields());

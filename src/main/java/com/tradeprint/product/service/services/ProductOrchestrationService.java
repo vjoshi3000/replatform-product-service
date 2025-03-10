@@ -37,7 +37,7 @@ public class ProductOrchestrationService {
     Call<PimProduct> call = productOrchestrationClient.getProductDetails(productId, version);
     Response<PimProduct> response = call.execute();
     responseCodeHandler.throwErrorIfResponseNotOk(
-        response, PRODUCT_ORCHESTRATION_SERVICE, "Failed to get product from PIM");
+        response, PRODUCT_ORCHESTRATION_SERVICE, "Product with ID: " + productId + "version " + version + " not found in PIM");
     return response.body();
   }
 }

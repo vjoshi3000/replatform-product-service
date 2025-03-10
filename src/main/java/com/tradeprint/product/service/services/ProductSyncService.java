@@ -104,6 +104,7 @@ public class ProductSyncService {
             ContentfulAttributeValueDraft valueDraft = new ContentfulAttributeValueDraft(value);
             ContentfulAttributeValueEntry valueEntry =
                 (ContentfulAttributeValueEntry) contentfulService.createEntry(valueDraft, tenant);
+            contentfulService.publishEntry(valueEntry.getId(), valueEntry.getVersion(), tenant);
             attributeValueLinks.add(new ContentfulContentType(valueEntry.getSys().getId()));
           }
         }
@@ -111,6 +112,7 @@ public class ProductSyncService {
         attributeDraft.getFields().setAttributeValues(new LocalizedValue<>(attributeValueLinks));
         ContentfulAttributeEntry attributeEntry =
             (ContentfulAttributeEntry) contentfulService.createEntry(attributeDraft, tenant);
+        contentfulService.publishEntry(attributeEntry.getId(), attributeEntry.getVersion(), tenant);
         attributeLinks.add(new ContentfulContentType(attributeEntry.getSys().getId()));
       }
     }

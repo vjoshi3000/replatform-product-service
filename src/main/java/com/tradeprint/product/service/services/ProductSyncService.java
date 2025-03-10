@@ -94,16 +94,16 @@ public class ProductSyncService {
     for (PimProduct.Attribute attribute : product.getAttributes()) {
       // Only process attributes with an "option" bucket
       if (attribute.getBuckets().contains("option")
-              && !"Quantity".equalsIgnoreCase(attribute.getKey())) {
+          && !"Quantity".equalsIgnoreCase(attribute.getKey())) {
         ContentfulAttributeDraft attributeDraft = new ContentfulAttributeDraft(attribute);
         List<ContentfulContentType> attributeValueLinks = new ArrayList<>();
 
         for (PimProduct.AttributeValue value : attribute.getValues()) {
           if (value instanceof PimProduct.StringLiteralValue
-                  || value instanceof PimProduct.NumberLiteralValue) {
+              || value instanceof PimProduct.NumberLiteralValue) {
             ContentfulAttributeValueDraft valueDraft = new ContentfulAttributeValueDraft(value);
             ContentfulAttributeValueEntry valueEntry =
-                    (ContentfulAttributeValueEntry) contentfulService.createEntry(valueDraft, tenant);
+                (ContentfulAttributeValueEntry) contentfulService.createEntry(valueDraft, tenant);
             contentfulService.publishEntry(valueEntry.getId(), valueEntry.getVersion(), tenant);
             attributeValueLinks.add(new ContentfulContentType(valueEntry.getSys().getId()));
           }
@@ -111,7 +111,7 @@ public class ProductSyncService {
 
         attributeDraft.getFields().setAttributeValues(new LocalizedValue<>(attributeValueLinks));
         ContentfulAttributeEntry attributeEntry =
-                (ContentfulAttributeEntry) contentfulService.createEntry(attributeDraft, tenant);
+            (ContentfulAttributeEntry) contentfulService.createEntry(attributeDraft, tenant);
         contentfulService.publishEntry(attributeEntry.getId(), attributeEntry.getVersion(), tenant);
         attributeLinks.add(new ContentfulContentType(attributeEntry.getSys().getId()));
       }
@@ -119,10 +119,10 @@ public class ProductSyncService {
 
     productDraft.getFields().setAttributes(new LocalizedValue<>(attributeLinks));
     return (ContentfulProductEntry)
-            contentfulService.createEntryWithCustomEntryId(
-                    generateCustomProductEntryId(product.getProductId(), product.getVersion()),
-                    productDraft,
-                    tenant);
+        contentfulService.createEntryWithCustomEntryId(
+            generateCustomProductEntryId(product.getProductId(), product.getVersion()),
+            productDraft,
+            tenant);
   }
 
   /**

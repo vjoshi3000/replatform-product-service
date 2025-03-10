@@ -109,7 +109,9 @@ public class ContentfulService {
             .createEntryWithCustomEntryId(entryId, tenant, draft.getEntryType(), draft)
             .execute();
     responseCodeHandler.throwErrorIfResponseNotOk(
-        response, ServiceNames.CONTENTFUL_SERVICE, "Failed to create Entry into contentful: Entry with ID: " + entryId +" Already exists");
+        response,
+        ServiceNames.CONTENTFUL_SERVICE,
+        "Failed to create Entry into contentful: Entry with ID: " + entryId + " Already exists");
     return response.body();
   }
 

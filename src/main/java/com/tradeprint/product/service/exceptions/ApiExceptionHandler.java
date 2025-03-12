@@ -12,7 +12,6 @@ import static com.tradeprint.product.service.exceptions.ErrorCode.UNPROCESSABLE_
 import com.tradeprint.product.service.services.SlackNotificationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
-
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -175,16 +174,17 @@ public class ApiExceptionHandler {
     String errorMessage = "";
     if (ex.getRequiredType() != null && ex.getRequiredType().isEnum()) {
       String allowedValues = Arrays.toString(ex.getRequiredType().getEnumConstants());
-      errorMessage = String.format("Invalid value '%s' for parameter '%s'. Allowed values are: %s",
-              ex.getValue(), paramName, allowedValues);
-    }
-    else {
       errorMessage =
-              String.format(
-                      "Parameter '%s': Failed to convert value '%s' to required type '%s'",
-                      paramName,
-                      ex.getValue(),
-                      ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "unknown");
+          String.format(
+              "Invalid value '%s' for parameter '%s'. Allowed values are: %s",
+              ex.getValue(), paramName, allowedValues);
+    } else {
+      errorMessage =
+          String.format(
+              "Parameter '%s': Failed to convert value '%s' to required type '%s'",
+              paramName,
+              ex.getValue(),
+              ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "unknown");
     }
     BusinessException typeMismatchEx = new BusinessException(BAD_REQUEST, errorMessage);
     return generateResponseEntityForApiException(typeMismatchEx);

@@ -7,15 +7,15 @@ import com.tradeprint.product.service.clients.retrofit.ContentfulClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulGraphqlClient;
 import com.tradeprint.product.service.constant.ServiceNames;
 import com.tradeprint.product.service.exceptions.RetrofitResponseCodeHandler;
-import com.tradeprint.product.service.models.config.TenantConfiguration;
+import com.tradeprint.product.service.models.contentful.BulkPublishRequest;
 import com.tradeprint.product.service.models.contentful.ContentfulEntry;
 import com.tradeprint.product.service.models.contentful.ContentfulEntryDraft;
 import com.tradeprint.product.service.models.contentful.ContentfulProduct;
 import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
 import com.tradeprint.product.service.models.contentful.ContentfulProductQuery;
-import com.tradeprint.product.service.models.contentful.ContentfulProductQueryResponse;
-import com.tradeprint.product.service.services.configuration.TenantConfigurationService;
 import com.tradeprint.product.service.utils.contentful.ContentfulQueryBuilder;
+import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
@@ -46,10 +46,7 @@ public class ContentfulService {
   public JSONObject queryEntry(String entryId, String tenant) {
 
     String query = buildProductPageQuery(entryId);
-    Response<ResponseBody> response =
-        contentfulGraphqlClient
-            .fetchEntry(tenant,query)
-            .execute();
+    Response<ResponseBody> response = contentfulGraphqlClient.fetchEntry(tenant, query).execute();
     responseCodeHandler.throwErrorIfResponseNotOk(
         response, CONTENTFUL_SERVICE.serviceName, "Failed to fetch ProductPage from Contentful");
     String jsonString = response.body().string();
@@ -61,11 +58,9 @@ public class ContentfulService {
 
     String query = buildProductQuery(entryId);
     Response<ContentfulProduct> response =
-            contentfulGraphqlClient
-                    .queryProduct( tenant,query)
-                    .execute();
+        contentfulGraphqlClient.queryProduct(tenant, query).execute();
     responseCodeHandler.throwErrorIfResponseNotOk(
-            response, CONTENTFUL_SERVICE.serviceName, "Failed to fetch Product from Contentful");
+        response, CONTENTFUL_SERVICE.serviceName, "Failed to fetch Product from Contentful");
     return response.body();
   }
 
@@ -148,10 +143,38 @@ public class ContentfulService {
    */
   @SneakyThrows
   public void publishEntry(String entryId, Integer version, String tenant) {
-    Response<ResponseBody> response =
-        contentfulClient.publishEntry(entryId, tenant, version).execute();
+    int attempt = 0;
+    while (attempt < 3) {
+      Response<ResponseBody> response =
+          contentfulClient.publishEntry(entryId, tenant, version).execute();
+
+      if (response.isSuccessful()) {
+        return;
+      }
+
+      if (response.code() == 409 && isVersionMismatchError(response)) {
+        attempt++;
+        version++;
+        continue;
+      }
+
+      responseCodeHandler.throwErrorIfResponseNotOk(
+          response, ServiceNames.CONTENTFUL_SERVICE, "Failed to publish entry into Contentful");
+    }
+  }
+
+  @SneakyThrows
+  public void bulkPublishEntries(List<BulkPublishRequest.Item> items, String tenant) {
+    if (items.isEmpty()) return;
+
+    BulkPublishRequest request = new BulkPublishRequest();
+    BulkPublishRequest.Entities entities = new BulkPublishRequest.Entities();
+    entities.setItems(items);
+    request.setEntities(entities);
+
+    Response<ResponseBody> response = contentfulClient.bulkPublish(tenant, request).execute();
     responseCodeHandler.throwErrorIfResponseNotOk(
-        response, ServiceNames.CONTENTFUL_SERVICE, "Failed To publish entry into contentful");
+        response, ServiceNames.CONTENTFUL_SERVICE, "Failed To publish Bulk entry into contentful");
   }
 
   /**
@@ -169,12 +192,25 @@ public class ContentfulService {
     RequestBody patchBody =
         RequestBody.create(patchOps.toString(), MediaType.get("application/json-patch+json"));
 
-    Response<ResponseBody> response =
-        contentfulClient.patchEntry(entryId, tenant, contentType, version, patchBody).execute();
-    responseCodeHandler.throwErrorIfResponseNotOk(
-        response, ServiceNames.CONTENTFUL_SERVICE, "Failed to update contentful Entry");
-  }
+    int attempt = 0;
+    while (attempt < 3) {
+      Response<ResponseBody> response =
+          contentfulClient.patchEntry(entryId, tenant, contentType, version, patchBody).execute();
 
+      if (response.isSuccessful()) {
+        return;
+      }
+
+      if (response.code() == 409 && isVersionMismatchError(response)) {
+        attempt++;
+        version++;
+        continue;
+      }
+
+      responseCodeHandler.throwErrorIfResponseNotOk(
+          response, ServiceNames.CONTENTFUL_SERVICE, "Failed to update Contentful Entry");
+    }
+  }
   /**
    * Retrieves the previous version of a product entry.
    *
@@ -224,20 +260,28 @@ public class ContentfulService {
 
   private String buildProductQuery(String entryId) {
     return "query { product: product(id: \""
-            + entryId
-            + "\", locale: \"en-GB\") { "
-            + "productName: productName "
-            + "attributesCollection {\n" +
-            "      attribute: items {\n" +
-            "        attributeName\n" +
-            "        attributeValuesCollection {\n" +
-            "          attributeValue: items {\n" +
-            "            attributeValueName\n" +
-            "          }\n" +
-            "        }\n" +
-            "      }\n" +
-            "    }\n" +
-            "  }\n" +
-            "}";
+        + entryId
+        + "\", locale: \"en-GB\") { "
+        + "productName: productName "
+        + "attributesCollection {\n"
+        + "      attribute: items {\n"
+        + "        attributeName\n"
+        + "        attributeValuesCollection {\n"
+        + "          attributeValue: items {\n"
+        + "            attributeValueName\n"
+        + "          }\n"
+        + "        }\n"
+        + "      }\n"
+        + "    }\n"
+        + "  }\n"
+        + "}";
+  }
+
+  private boolean isVersionMismatchError(Response<ResponseBody> response) throws IOException {
+    if (response.errorBody() != null) {
+      String errorBody = response.errorBody().string();
+      return errorBody.contains("\"id\":\"VersionMismatch\"");
+    }
+    return false;
   }
 }

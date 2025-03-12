@@ -40,7 +40,10 @@ public class ContentfulAuthInterceptor implements Interceptor {
      * - Use CMA token for Content Management API endpoints (e.g. api.contentful.com)
      * - Use CDA token for Content Delivery and GraphQL endpoints
      */
-    String token = newUrl.host().contains("api.contentful.com") ? tenantConfiguration.getContentfulCmaToken() : tenantConfiguration.getContentfulCdaToken();
+    String token =
+        newUrl.host().contains("api.contentful.com")
+            ? tenantConfiguration.getContentfulCmaToken()
+            : tenantConfiguration.getContentfulCdaToken();
 
     Request newRequest =
         originalRequest

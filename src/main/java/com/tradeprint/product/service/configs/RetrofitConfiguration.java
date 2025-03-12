@@ -27,7 +27,6 @@ import com.tradeprint.product.service.models.contentful.ContentfulProduct;
 import com.tradeprint.product.service.models.serializer.CategoryArraySerializer;
 import com.tradeprint.product.service.models.serializer.ContentfulEntryDeserializer;
 import com.tradeprint.product.service.models.serializer.ContentfulProductDeserializer;
-
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import okhttp3.Interceptor;
@@ -136,7 +135,8 @@ public class RetrofitConfiguration {
   ContentfulGraphqlClient provideContentfulGraphqlClient(
       @Value("${contentful.graphql.url}") String url,
       ContentfulAuthInterceptor contentfulAuthInterceptor) {
-    return createRetrofit(url, createHttpClient(contentfulAuthInterceptor)).create(ContentfulGraphqlClient.class);
+    return createRetrofit(url, createHttpClient(contentfulAuthInterceptor))
+        .create(ContentfulGraphqlClient.class);
   }
 
   @Bean

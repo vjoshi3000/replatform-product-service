@@ -5,7 +5,6 @@ import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
 import com.tradeprint.product.service.models.response.ProductSyncResponse;
 import com.tradeprint.product.service.services.factory.ProductSyncFactory;
 import com.tradeprint.product.service.services.sync.ProductSyncService;
-
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -14,7 +13,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -32,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 public class ProductSyncController {
 
-    private final ProductSyncFactory productSyncFactory;
+  private final ProductSyncFactory productSyncFactory;
 
   @Operation(
       summary = "Sync product version in cms (Contentful)",
@@ -62,8 +60,8 @@ public class ProductSyncController {
       @Valid @PathVariable @Positive(message = "Version must be a positive integer")
           Integer version,
       @RequestParam(defaultValue = "SetActive") ProductSyncAction action) {
-      ProductSyncService syncService = productSyncFactory.getProductSyncService(action);
-      ContentfulProductEntry productEntry = syncService.sync(productId, version, tenant);
+    ProductSyncService syncService = productSyncFactory.getProductSyncService(action);
+    ContentfulProductEntry productEntry = syncService.sync(productId, version, tenant);
     String newProductEntryId = productEntry.getSys().getId();
     return ResponseEntity.ok(new ProductSyncResponse("Sync successful", true, newProductEntryId));
   }

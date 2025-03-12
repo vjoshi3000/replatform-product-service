@@ -1,42 +1,42 @@
-//package com.tradeprint.product.service.services;
+// package com.tradeprint.product.service.services;
 //
-//import com.fasterxml.jackson.databind.ObjectMapper;
-//import com.fasterxml.jackson.databind.node.ArrayNode;
-//import com.fasterxml.jackson.databind.node.ObjectNode;
-//import com.tradeprint.product.service.enums.FieldExclusions;
-//import com.tradeprint.product.service.exceptions.BusinessException;
-//import com.tradeprint.product.service.exceptions.ErrorCode;
-//import com.tradeprint.product.service.models.PimProduct;
-//import com.tradeprint.product.service.models.contentful.ContentfulAttributeDraft;
-//import com.tradeprint.product.service.models.contentful.ContentfulAttributeEntry;
-//import com.tradeprint.product.service.models.contentful.ContentfulAttributeValueDraft;
-//import com.tradeprint.product.service.models.contentful.ContentfulAttributeValueEntry;
-//import com.tradeprint.product.service.models.contentful.ContentfulContentType;
-//import com.tradeprint.product.service.models.contentful.ContentfulEntry;
-//import com.tradeprint.product.service.models.contentful.ContentfulProductDraft;
-//import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
-//import com.tradeprint.product.service.models.contentful.ContentfulProductQueryResponse;
-//import com.tradeprint.product.service.models.contentful.LocalizedValue;
-//import com.tradeprint.product.service.services.contentful.ContentfulService;
-//import java.util.ArrayList;
-//import java.util.Collections;
-//import java.util.Comparator;
-//import java.util.HashMap;
-//import java.util.List;
-//import java.util.Map;
-//import java.util.Objects;
-//import java.util.Set;
-//import java.util.UUID;
-//import java.util.stream.Collectors;
-//import lombok.RequiredArgsConstructor;
-//import lombok.SneakyThrows;
-//import lombok.extern.slf4j.Slf4j;
-//import org.springframework.stereotype.Service;
+// import com.fasterxml.jackson.databind.ObjectMapper;
+// import com.fasterxml.jackson.databind.node.ArrayNode;
+// import com.fasterxml.jackson.databind.node.ObjectNode;
+// import com.tradeprint.product.service.enums.FieldExclusions;
+// import com.tradeprint.product.service.exceptions.BusinessException;
+// import com.tradeprint.product.service.exceptions.ErrorCode;
+// import com.tradeprint.product.service.models.PimProduct;
+// import com.tradeprint.product.service.models.contentful.ContentfulAttributeDraft;
+// import com.tradeprint.product.service.models.contentful.ContentfulAttributeEntry;
+// import com.tradeprint.product.service.models.contentful.ContentfulAttributeValueDraft;
+// import com.tradeprint.product.service.models.contentful.ContentfulAttributeValueEntry;
+// import com.tradeprint.product.service.models.contentful.ContentfulContentType;
+// import com.tradeprint.product.service.models.contentful.ContentfulEntry;
+// import com.tradeprint.product.service.models.contentful.ContentfulProductDraft;
+// import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
+// import com.tradeprint.product.service.models.contentful.ContentfulProductQueryResponse;
+// import com.tradeprint.product.service.models.contentful.LocalizedValue;
+// import com.tradeprint.product.service.services.contentful.ContentfulService;
+// import java.util.ArrayList;
+// import java.util.Collections;
+// import java.util.Comparator;
+// import java.util.HashMap;
+// import java.util.List;
+// import java.util.Map;
+// import java.util.Objects;
+// import java.util.Set;
+// import java.util.UUID;
+// import java.util.stream.Collectors;
+// import lombok.RequiredArgsConstructor;
+// import lombok.SneakyThrows;
+// import lombok.extern.slf4j.Slf4j;
+// import org.springframework.stereotype.Service;
 //
-//@Service
-//@Slf4j
-//@RequiredArgsConstructor
-//public class ProductSyncService2 {
+// @Service
+// @Slf4j
+// @RequiredArgsConstructor
+// public class ProductSyncService2 {
 //
 //  private final ProductOrchestrationService productOrchestrationService;
 //  private final ContentfulService contentfulService;
@@ -58,7 +58,8 @@
 //      PimProduct product = productOrchestrationService.getProduct(productId, version);
 //      if (!isProductSyncEligible(product)) {
 //        throw new BusinessException(
-//            ErrorCode.BAD_REQUEST, "Unsuccessful sync attempt: Product not eligible for CMS sync");
+//            ErrorCode.BAD_REQUEST, "Unsuccessful sync attempt: Product not eligible for CMS
+// sync");
 //      }
 //      ContentfulProductEntry oldProductEntry =
 //          contentfulService.getProductByProductKey(productId, tenant);
@@ -73,8 +74,10 @@
 //  }
 //
 //  /**
-//   * Creates a complete Contentful product structure including: - Product entry - Attribute entries.
-//   * (only for attributes with "option" bucket, excluding "Quantity") - Attribute value entries (for
+//   * Creates a complete Contentful product structure including: - Product entry - Attribute
+// entries.
+//   * (only for attributes with "option" bucket, excluding "Quantity") - Attribute value entries
+// (for
 //   * literal values only)
 //   *
 //   * @param product Source product data from PIM
@@ -82,7 +85,8 @@
 //   * @return ContentfulProductEntry The created product entry with linked attributes
 //   */
 //  @SneakyThrows
-//  private ContentfulProductEntry createProductEntry(PimProduct product, String tenant, boolean olderVersionExists) {
+//  private ContentfulProductEntry createProductEntry(PimProduct product, String tenant, boolean
+// olderVersionExists) {
 //    // If an older version exists, query for it and extract the ordering.
 //    Map<String, List<String>> oldAttributeValuesOrder = new HashMap<>();
 //    List<String> oldAttributesOrder = new ArrayList<>();
@@ -112,7 +116,8 @@
 //    // Filter attributes to only include those with an "option" bucket (excluding "Quantity")
 //    List<PimProduct.Attribute> filteredAttributes = product.getAttributes()
 //            .stream()
-//            .filter(a -> a.getBuckets().contains("option") && !"Quantity".equalsIgnoreCase(a.getKey()))
+//            .filter(a -> a.getBuckets().contains("option") &&
+// !"Quantity".equalsIgnoreCase(a.getKey()))
 //            .collect(Collectors.toList());
 //
 //    // If older version exists, sort attributes based on old ordering.
@@ -148,10 +153,12 @@
 //
 //      // Create entries for each attribute value.
 //      for (PimProduct.AttributeValue value : attributeValues) {
-//        if (value instanceof PimProduct.StringLiteralValue || value instanceof PimProduct.NumberLiteralValue) {
+//        if (value instanceof PimProduct.StringLiteralValue || value instanceof
+// PimProduct.NumberLiteralValue) {
 //          ContentfulAttributeValueDraft valueDraft = new ContentfulAttributeValueDraft(value);
 //          ContentfulAttributeValueEntry valueEntry =
-//                  (ContentfulAttributeValueEntry) contentfulService.createEntry(valueDraft, tenant);
+//                  (ContentfulAttributeValueEntry) contentfulService.createEntry(valueDraft,
+// tenant);
 //          contentfulService.publishEntry(valueEntry.getId(), valueEntry.getVersion(), tenant);
 //          attributeValueLinks.add(new ContentfulContentType(valueEntry.getSys().getId()));
 //        }
@@ -209,7 +216,8 @@
 //  }
 //
 //  /**
-//   * Copies merchandising fields for attribute values by: 1. Mapping old values by their value name
+//   * Copies merchandising fields for attribute values by: 1. Mapping old values by their value
+// name
 //   * 2. Applying patches to matching new values (excluding VALUE_EXCLUSIONS)
 //   *
 //   * @param oldAttr Source attribute entry with previous version values
@@ -311,7 +319,8 @@
 //    return patchOps;
 //  }
 //
-//  public void patchProductCurrentVersionToTrue(ContentfulProductEntry productEntry, String tenant) {
+//  public void patchProductCurrentVersionToTrue(ContentfulProductEntry productEntry, String tenant)
+// {
 //    ObjectMapper objectMapper = new ObjectMapper();
 //    ArrayNode productPatchOps = objectMapper.createArrayNode();
 //    ObjectNode patchOperation = objectMapper.createObjectNode();
@@ -357,4 +366,4 @@
 //  private String generateCustomProductEntryId(String productKey, String version) {
 //    return UUID.randomUUID().toString() + "-" + productKey + "-" + version;
 //  }
-//}
+// }

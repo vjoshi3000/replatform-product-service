@@ -1,5 +1,6 @@
 package com.tradeprint.product.service.clients.retrofit;
 
+import com.tradeprint.product.service.models.contentful.BulkPublishRequest;
 import com.tradeprint.product.service.models.contentful.ContentfulEntry;
 import com.tradeprint.product.service.models.contentful.ContentfulEntryDraft;
 import com.tradeprint.product.service.models.contentful.ContentfulProductQuery;
@@ -93,6 +94,10 @@ public interface ContentfulClient {
       @Path("entryId") String entryId,
       @Header("X-Tenant") String tenant,
       @Header("X-Contentful-Version") Integer contentfulVersion);
+
+  @POST("spaces/{spaceId}/environments/{environmentId}/bulk_actions/publish")
+  Call<ResponseBody> bulkPublish(
+      @Header("X-Tenant") String tenant, @Body BulkPublishRequest request);
 
   /**
    * Retrieves a specific Contentful entry by ID

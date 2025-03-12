@@ -1,4 +1,4 @@
-package com.tradeprint.product.service.services;
+package com.tradeprint.product.service.services.sync.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -16,6 +16,7 @@ import com.tradeprint.product.service.models.contentful.ContentfulEntry;
 import com.tradeprint.product.service.models.contentful.ContentfulProductDraft;
 import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
 import com.tradeprint.product.service.models.contentful.LocalizedValue;
+import com.tradeprint.product.service.services.ProductOrchestrationService;
 import com.tradeprint.product.service.services.contentful.ContentfulService;
 import java.util.ArrayList;
 import java.util.Collections;

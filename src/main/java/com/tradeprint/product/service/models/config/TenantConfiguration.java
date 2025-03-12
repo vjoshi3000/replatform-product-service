@@ -17,10 +17,10 @@ public class TenantConfiguration {
   private String ctoolsSecret;
 
   // Contentful Related Configuration for a tenant
-  private String contentfulApiKey;
   private String contentfulSpaceId;
   private String contentfulEnvironment;
-  private String contentfulToken;
+  private String contentfulCmaToken;
+  private String contentfulCdaToken;
 
   // Algolia Related Configuration for a tenant
   private String algoliaIndexName;

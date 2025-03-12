@@ -23,8 +23,11 @@ import com.tradeprint.product.service.interceptors.OkhttpInterceptor;
 import com.tradeprint.product.service.interceptors.OutgoingRequestCorrelationIdInterceptor;
 import com.tradeprint.product.service.models.commercetools.Category;
 import com.tradeprint.product.service.models.contentful.ContentfulEntry;
+import com.tradeprint.product.service.models.contentful.ContentfulProduct;
 import com.tradeprint.product.service.models.serializer.CategoryArraySerializer;
 import com.tradeprint.product.service.models.serializer.ContentfulEntryDeserializer;
+import com.tradeprint.product.service.models.serializer.ContentfulProductDeserializer;
+
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import okhttp3.Interceptor;
@@ -131,8 +134,9 @@ public class RetrofitConfiguration {
 
   @Bean
   ContentfulGraphqlClient provideContentfulGraphqlClient(
-      @Value("${contentful.graphql.url}") String url) {
-    return createRetrofit(url, createHttpClient()).create(ContentfulGraphqlClient.class);
+      @Value("${contentful.graphql.url}") String url,
+      ContentfulAuthInterceptor contentfulAuthInterceptor) {
+    return createRetrofit(url, createHttpClient(contentfulAuthInterceptor)).create(ContentfulGraphqlClient.class);
   }
 
   @Bean
@@ -165,6 +169,8 @@ public class RetrofitConfiguration {
     SimpleModule module = new SimpleModule();
     module.addSerializer(Category[].class, new CategoryArraySerializer());
     module.addDeserializer(ContentfulEntry.class, new ContentfulEntryDeserializer());
+    module.addDeserializer(ContentfulProduct.class, new ContentfulProductDeserializer());
+
     mapper.registerModule(module);
 
     return mapper;

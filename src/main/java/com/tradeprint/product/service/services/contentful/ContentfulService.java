@@ -10,8 +10,10 @@ import com.tradeprint.product.service.exceptions.RetrofitResponseCodeHandler;
 import com.tradeprint.product.service.models.config.TenantConfiguration;
 import com.tradeprint.product.service.models.contentful.ContentfulEntry;
 import com.tradeprint.product.service.models.contentful.ContentfulEntryDraft;
+import com.tradeprint.product.service.models.contentful.ContentfulProduct;
 import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
 import com.tradeprint.product.service.models.contentful.ContentfulProductQuery;
+import com.tradeprint.product.service.models.contentful.ContentfulProductQueryResponse;
 import com.tradeprint.product.service.services.configuration.TenantConfigurationService;
 import com.tradeprint.product.service.utils.contentful.ContentfulQueryBuilder;
 import java.util.Map;
@@ -38,28 +40,33 @@ public class ContentfulService {
 
   private final ContentfulGraphqlClient contentfulGraphqlClient;
   private final ContentfulClient contentfulClient;
-  private final TenantConfigurationService configurationService;
   private final RetrofitResponseCodeHandler responseCodeHandler;
 
   @SneakyThrows
   public JSONObject queryEntry(String entryId, String tenant) {
 
-    TenantConfiguration config = configurationService.getTenantConfiguration(tenant);
-
-    String contentfulApiKey = config.getContentfulApiKey();
-    String contentfulSpaceId = config.getContentfulSpaceId();
-    String contentfulEnvironment = config.getContentfulEnvironment();
-    String query = buildGraphqlQuery(entryId);
-
+    String query = buildProductPageQuery(entryId);
     Response<ResponseBody> response =
         contentfulGraphqlClient
-            .fetchEntry(
-                contentfulSpaceId, contentfulEnvironment, "Bearer " + contentfulApiKey, query)
+            .fetchEntry(tenant,query)
             .execute();
     responseCodeHandler.throwErrorIfResponseNotOk(
-        response, CONTENTFUL_SERVICE.serviceName, "Failed to fetch Contentful entry");
+        response, CONTENTFUL_SERVICE.serviceName, "Failed to fetch ProductPage from Contentful");
     String jsonString = response.body().string();
     return new JSONObject(jsonString);
+  }
+
+  @SneakyThrows
+  public ContentfulProduct queryProduct(String entryId, String tenant) {
+
+    String query = buildProductQuery(entryId);
+    Response<ContentfulProduct> response =
+            contentfulGraphqlClient
+                    .queryProduct( tenant,query)
+                    .execute();
+    responseCodeHandler.throwErrorIfResponseNotOk(
+            response, CONTENTFUL_SERVICE.serviceName, "Failed to fetch Product from Contentful");
+    return response.body();
   }
 
   /**
@@ -198,7 +205,7 @@ public class ContentfulService {
     return responseBody.getItems().get(0);
   }
 
-  private String buildGraphqlQuery(String entryId) {
+  private String buildProductPageQuery(String entryId) {
     return "query { ProductPage: productPage(id: \""
         + entryId
         + "\", locale: \"en-GB\") { "
@@ -213,5 +220,24 @@ public class ContentfulService {
         + "} "
         + "} "
         + "}";
+  }
+
+  private String buildProductQuery(String entryId) {
+    return "query { product: product(id: \""
+            + entryId
+            + "\", locale: \"en-GB\") { "
+            + "productName: productName "
+            + "attributesCollection {\n" +
+            "      attribute: items {\n" +
+            "        attributeName\n" +
+            "        attributeValuesCollection {\n" +
+            "          attributeValue: items {\n" +
+            "            attributeValueName\n" +
+            "          }\n" +
+            "        }\n" +
+            "      }\n" +
+            "    }\n" +
+            "  }\n" +
+            "}";
   }
 }

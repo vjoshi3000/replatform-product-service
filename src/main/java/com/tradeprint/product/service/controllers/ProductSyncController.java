@@ -1,8 +1,11 @@
 package com.tradeprint.product.service.controllers;
 
-import com.tradeprint.product.service.models.contentful.ContentfulEntry;
+import com.tradeprint.product.service.enums.ProductSyncAction;
+import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
 import com.tradeprint.product.service.models.response.ProductSyncResponse;
-import com.tradeprint.product.service.services.ProductSyncService;
+import com.tradeprint.product.service.services.factory.ProductSyncFactory;
+import com.tradeprint.product.service.services.sync.ProductSyncService;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -29,7 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 public class ProductSyncController {
 
-  private final ProductSyncService productSyncService;
+    private final ProductSyncFactory productSyncFactory;
 
   @Operation(
       summary = "Sync product version in cms (Contentful)",
@@ -58,14 +61,9 @@ public class ProductSyncController {
       @PathVariable String productId,
       @Valid @PathVariable @Positive(message = "Version must be a positive integer")
           Integer version,
-      @RequestParam(required = false, defaultValue = "SetActive")
-          @Pattern(
-              regexp = "SetCurrent|SetActive",
-              message = "Action must be either 'SetCurrent' or 'SetActive'")
-          String action) {
-
-    ContentfulEntry productEntry =
-        productSyncService.syncProduct(productId, version, action, tenant);
+      @RequestParam(defaultValue = "SetActive") ProductSyncAction action) {
+      ProductSyncService syncService = productSyncFactory.getProductSyncService(action);
+      ContentfulProductEntry productEntry = syncService.sync(productId, version, tenant);
     String newProductEntryId = productEntry.getSys().getId();
     return ResponseEntity.ok(new ProductSyncResponse("Sync successful", true, newProductEntryId));
   }

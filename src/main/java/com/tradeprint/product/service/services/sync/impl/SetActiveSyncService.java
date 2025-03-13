@@ -59,7 +59,7 @@ public class SetActiveSyncService implements ProductSyncService {
     boolean isProductAlreadyInCms = oldProductEntry != null;
 
     ContentfulProductEntry newProductEntry =
-        createProductEntry(product, tenant, isProductAlreadyInCms);
+        createProductEntry(product, tenant, isProductAlreadyInCms, oldProductEntry.getId());
 
     if (isProductAlreadyInCms) {
       copyMerchandisingFields(newProductEntry, oldProductEntry, tenant);
@@ -84,7 +84,7 @@ public class SetActiveSyncService implements ProductSyncService {
    */
   @SneakyThrows
   private ContentfulProductEntry createProductEntry(
-      PimProduct product, String tenant, boolean isProductAlreadyInCms) {
+      PimProduct product, String tenant, boolean isProductAlreadyInCms, String oldProductId) {
     List<BulkPublishRequest.Item> itemsToPublish = new ArrayList<>();
 
     // If an older version exists, query for it and extract the ordering.
@@ -93,9 +93,7 @@ public class SetActiveSyncService implements ProductSyncService {
     ContentfulProduct oldProduct = null;
 
     if (isProductAlreadyInCms) {
-      oldProduct =
-          contentfulService.queryProduct(
-              getProductEntryId(product.getProductId(), product.getVersion()), tenant);
+      oldProduct = contentfulService.queryProduct(oldProductId, tenant);
       if (oldProduct != null && oldProduct.getAttributes() != null) {
         for (ContentfulProduct.ProductAttribute oldAttr : oldProduct.getAttributes()) {
           oldAttributesOrder.add(oldAttr.getAttributeName());

@@ -57,9 +57,14 @@ public class SetActiveSyncService implements ProductSyncService {
     ContentfulProductEntry oldProductEntry =
         contentfulService.getProductByProductKey(productId, tenant);
     boolean isProductAlreadyInCms = oldProductEntry != null;
+    String oldProductId = null;
+
+    if (isProductAlreadyInCms) {
+      oldProductId = oldProductEntry.getId();
+    }
 
     ContentfulProductEntry newProductEntry =
-        createProductEntry(product, tenant, isProductAlreadyInCms, oldProductEntry.getId());
+        createProductEntry(product, tenant, isProductAlreadyInCms, oldProductId);
 
     if (isProductAlreadyInCms) {
       copyMerchandisingFields(newProductEntry, oldProductEntry, tenant);

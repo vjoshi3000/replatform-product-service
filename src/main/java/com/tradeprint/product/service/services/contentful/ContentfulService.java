@@ -60,7 +60,7 @@ public class ContentfulService {
     Response<ContentfulProduct> response =
         contentfulGraphqlClient.queryProduct(tenant, query).execute();
     responseCodeHandler.throwErrorIfResponseNotOk(
-        response, CONTENTFUL_SERVICE.serviceName, "Failed to fetch Product from Contentful");
+        response, CONTENTFUL_SERVICE.serviceName, "Failed to fetch Product from Contentfull");
     return response.body();
   }
 

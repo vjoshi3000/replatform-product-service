@@ -68,6 +68,7 @@ image: tradeprintdevops/java17-gradle8-awscli
       # Wait for healthy status and switch traffic
       while true; do
         if [[ $(argocd app get replatform-backend-$APP_ENV-product-new-service | awk '/Health Status:/ {print $3}') == "Healthy" ]]; then
+          sleep 10
           sed -i "s/${current_dep}/${inactive_dep}/" service.yaml hpa_backend.yaml
           git add . && git commit -m "Updated service to ${inactive_dep}" && git push origin $GIT_BRANCH -o ci.skip
           argocd app sync replatform-backend-$APP_ENV-product-new-service

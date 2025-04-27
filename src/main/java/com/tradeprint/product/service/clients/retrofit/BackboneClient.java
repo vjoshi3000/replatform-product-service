@@ -1,0 +1,13 @@
+package com.tradeprint.product.service.clients.retrofit;
+
+import com.tradeprint.product.service.models.commercetools.CommercetoolsProduct;
+import retrofit2.Call;
+import retrofit2.http.GET;
+import retrofit2.http.Header;
+import retrofit2.http.Path;
+
+public interface BackboneClient {
+  @GET("products/v2/products/{productKey}/normalized/expanded")
+  Call<CommercetoolsProduct> getProductByProductKey(
+      @Path("productKey") String productKey, @Header("x-tenant") String workspace);
+}

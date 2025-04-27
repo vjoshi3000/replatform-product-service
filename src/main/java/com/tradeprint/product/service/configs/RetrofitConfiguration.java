@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.introspect.VisibilityChecker;
 import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.tradeprint.product.service.clients.retrofit.BackboneClient;
 import com.tradeprint.product.service.clients.retrofit.CimpressOauthClient;
 import com.tradeprint.product.service.clients.retrofit.CommercetoolsClient;
 import com.tradeprint.product.service.clients.retrofit.CommercetoolsOauthClient;
@@ -16,6 +18,7 @@ import com.tradeprint.product.service.clients.retrofit.ProductOrchestrationClien
 import com.tradeprint.product.service.clients.retrofit.ProductSelectorApiClient;
 import com.tradeprint.product.service.clients.retrofit.SlackApiClient;
 import com.tradeprint.product.service.clients.retrofit.WebsitePricingServiceClient;
+import com.tradeprint.product.service.interceptors.BackboneAuthInterceptor;
 import com.tradeprint.product.service.interceptors.ContentfulAuthInterceptor;
 import com.tradeprint.product.service.interceptors.CoreAuthInterceptor;
 import com.tradeprint.product.service.interceptors.CtoolsAuthInterceptor;
@@ -103,6 +106,29 @@ public class RetrofitConfiguration {
   }
 
   @Bean
+  BackboneClient providBackboneClient(
+      BackboneAuthInterceptor coreAuthInterceptor,
+      ObjectMapper mapper,
+      @Value("${backbone.url}") String backboneUrl) {
+    OkHttpClient httpClient =
+        new OkHttpClient.Builder()
+            .addInterceptor(correlationIdInterceptor)
+            .addInterceptor(coreAuthInterceptor)
+            .addInterceptor(interceptor)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build();
+
+    Retrofit retrofit =
+        new Retrofit.Builder()
+            .baseUrl(backboneUrl)
+            .addConverterFactory(JacksonConverterFactory.create(mapper))
+            .client(httpClient)
+            .build();
+
+    return retrofit.create(BackboneClient.class);
+  }
+
+  @Bean
   EcommerceDeliveryOptionClient provideEDOClient(
       @Value("${ecommerce.delivery.options}") String url, CoreAuthInterceptor coreAuthInterceptor) {
     return createRetrofit(url, createHttpClient(coreAuthInterceptor))
@@ -163,6 +189,7 @@ public class RetrofitConfiguration {
   @Bean
   ObjectMapper provideObjectMapper() {
     ObjectMapper mapper = new ObjectMapper();
+    mapper.registerModule(new JavaTimeModule());
     mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     mapper.setVisibility(
         VisibilityChecker.Std.defaultInstance().withFieldVisibility(JsonAutoDetect.Visibility.ANY));

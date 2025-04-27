@@ -3,10 +3,12 @@ package com.tradeprint.product.service.models.contentful;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.tradeprint.product.service.models.PimProduct;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Data
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -14,7 +16,9 @@ public class ContentfulAttributeValueDraft implements ContentfulEntryDraft {
   private Fields fields;
 
   @Data
+  @Builder
   @NoArgsConstructor
+  @AllArgsConstructor
   @JsonIgnoreProperties(ignoreUnknown = true)
   public static class Fields {
     private LocalizedValue<String> attributeValueName;

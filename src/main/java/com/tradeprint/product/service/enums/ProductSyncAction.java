@@ -4,5 +4,7 @@ package com.tradeprint.product.service.enums;
 public enum ProductSyncAction {
   SetCurrent,
   SetActive,
-  SetRetired;
+  SetRetired,
+  Publish,
+  Unpublish,
 }

@@ -271,6 +271,16 @@ public class ContentfulService {
     return responseBody.getItems().get(0);
   }
 
+  @SneakyThrows
+  public void deleteEntryByEntryId(String entryId, Integer version, String tenant) {
+    // Unpublish entry
+    contentfulClient.unpublishEntry(entryId,tenant,version).execute();
+
+    Response<ContentfulEntry> response = contentfulClient.deleteEntry(entryId, tenant).execute();
+    responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", null);
+
+  }
+
   private String buildProductPageQuery(String entryId) {
     return "query { ProductPage: productPage(id: \""
         + entryId

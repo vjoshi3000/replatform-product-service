@@ -66,16 +66,14 @@ public class ProductSyncController {
     return ResponseEntity.ok(new ProductSyncResponse("Sync successful", true, newProductEntryId));
   }
 
-  @PostMapping("/legacy-sync/products/{productKey}/versions/{version}")
+  @PostMapping("/legacy-sync/products/{productKey}/versions/")
   public ResponseEntity<ProductSyncResponse> syncLegacyProduct(
       @PathVariable String tenant,
       @PathVariable String productKey,
-      @Valid @PathVariable @Positive(message = "Version must be a positive integer")
-          Integer version,
       @RequestParam(defaultValue = "Publish") ProductSyncAction action) {
     ProductSyncService productSyncService = productSyncFactory.getProductSyncService(action);
-    ContentfulProductEntry productEntry = productSyncService.sync(productKey, version, tenant);
+    ContentfulProductEntry productEntry = productSyncService.sync(productKey, null, tenant);
     String newProductEntryId = productEntry.getSys().getId();
-    return ResponseEntity.ok(new ProductSyncResponse("Sync successfull", true, newProductEntryId));
+    return ResponseEntity.ok(new ProductSyncResponse("Sync successful", true, newProductEntryId));
   }
 }

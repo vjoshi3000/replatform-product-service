@@ -106,26 +106,11 @@ public class RetrofitConfiguration {
   }
 
   @Bean
-  BackboneClient providBackboneClient(
+  BackboneClient provideBackboneClient(
       BackboneAuthInterceptor coreAuthInterceptor,
       ObjectMapper mapper,
       @Value("${backbone.url}") String backboneUrl) {
-    OkHttpClient httpClient =
-        new OkHttpClient.Builder()
-            .addInterceptor(correlationIdInterceptor)
-            .addInterceptor(coreAuthInterceptor)
-            .addInterceptor(interceptor)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build();
-
-    Retrofit retrofit =
-        new Retrofit.Builder()
-            .baseUrl(backboneUrl)
-            .addConverterFactory(JacksonConverterFactory.create(mapper))
-            .client(httpClient)
-            .build();
-
-    return retrofit.create(BackboneClient.class);
+    return createRetrofit(backboneUrl, createHttpClient(coreAuthInterceptor)).create(BackboneClient.class);
   }
 
   @Bean

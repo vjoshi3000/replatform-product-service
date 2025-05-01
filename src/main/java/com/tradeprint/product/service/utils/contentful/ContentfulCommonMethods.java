@@ -16,10 +16,14 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.SneakyThrows;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
+@Component
 public class ContentfulCommonMethods {
   private static ContentfulService contentfulService = null;
 
+  @Autowired
   public ContentfulCommonMethods(ContentfulService contentfulService) {
     ContentfulCommonMethods.contentfulService = contentfulService;
   }
@@ -97,7 +101,7 @@ public class ContentfulCommonMethods {
    * @return Map of attribute names to ContentfulAttributeEntry entries
    */
   @SneakyThrows
-  private static Map<String, ContentfulAttributeEntry> mapOldAttributes(
+  public static Map<String, ContentfulAttributeEntry> mapOldAttributes(
       ContentfulProductEntry oldProduct, String tenant) {
     if (oldProduct.getAttributes() == null) {
       return Collections.emptyMap();
@@ -149,7 +153,7 @@ public class ContentfulCommonMethods {
    * @return Map of value names to ContentfulAttributeValueEntry entries
    */
   @SneakyThrows
-  private static Map<String, ContentfulAttributeValueEntry> mapOldValues(
+  public static Map<String, ContentfulAttributeValueEntry> mapOldValues(
       ContentfulAttributeEntry oldAttr, String tenant) {
     if (oldAttr.getAttributeValues() == null) {
       return Collections.emptyMap();

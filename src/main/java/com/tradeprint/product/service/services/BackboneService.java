@@ -19,6 +19,6 @@ public class BackboneService {
     Response<CommercetoolsProduct> response =
         backboneClient.getProductByProductKey(key, tenant).execute();
 
-      return response.body();
+    return response.body();
   }
 }

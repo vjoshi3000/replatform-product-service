@@ -274,11 +274,10 @@ public class ContentfulService {
   @SneakyThrows
   public void deleteEntryByEntryId(String entryId, Integer version, String tenant) {
     // Unpublish entry
-    contentfulClient.unpublishEntry(entryId,tenant,version).execute();
+    contentfulClient.unpublishEntry(entryId, tenant, version).execute();
 
     Response<ContentfulEntry> response = contentfulClient.deleteEntry(entryId, tenant).execute();
     responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", null);
-
   }
 
   private String buildProductPageQuery(String entryId) {

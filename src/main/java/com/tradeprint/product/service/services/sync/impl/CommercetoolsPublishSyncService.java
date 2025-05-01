@@ -20,17 +20,16 @@ import com.tradeprint.product.service.models.contentful.LocalizedValue;
 import com.tradeprint.product.service.services.BackboneService;
 import com.tradeprint.product.service.services.contentful.ContentfulService;
 import com.tradeprint.product.service.services.sync.ProductSyncService;
+import com.tradeprint.product.service.utils.contentful.ContentfulCommonMethods;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
-
-import com.tradeprint.product.service.utils.contentful.ContentfulCommonMethods;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -67,7 +66,6 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
           contentfulService.getProductByVariantKey(variant.getSku(), tenant);
       boolean isProductAlreadyInCms = oldProductEntry != null;
 
-
       // 2.1 If product already exists in contentful then just update it
       if (isProductAlreadyInCms) {
         ContentfulProductEntry updatedProduct =
@@ -84,7 +82,6 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
     return productEntries.get(0);
   }
 
-
   /**
    * Creates a new Contentful product entry based on Commercetools product data.
    *
@@ -98,11 +95,9 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
       CommercetoolsProductCatalogData.ProductData.ProductVariant variant,
       String tenant) {
 
-
     // List to store all entries that need to be bulk published at the end
     // Required because Contentful creates draft entries by default
     List<BulkPublishRequest.Item> itemsToPublish = new ArrayList<>();
-
 
     // Initialize fields builder for the product draft
     // Attributes will be added later before building the final draft
@@ -114,7 +109,6 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
                     commercetoolsProduct.getMasterData().getCurrent().getName().get("en")))
             .productVersion(new LocalizedValue<>(commercetoolsProduct.getVersion().toString()))
             .variantKey(new LocalizedValue<>(variant.getSku()));
-
 
     // List to store references to all attribute entries that will be linked to this product
     List<ContentfulContentType> attributeLinks = new ArrayList<>();
@@ -130,7 +124,7 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
         attributes) {
 
       if (isValidForSync(attribute, Boolean.parseBoolean(commercetoolsProduct.getRuleBased()))) {
-        createNewAttribute(attribute,itemsToPublish,attributeLinks,tenant);
+        createNewAttribute(attribute, itemsToPublish, attributeLinks, tenant);
       }
     }
 
@@ -143,9 +137,7 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
     ContentfulProductEntry productEntry =
         (ContentfulProductEntry)
             contentfulService.createEntryWithCustomEntryId(
-                getProductEntryId(
-                    commercetoolsProduct.getKey(),
-                    variant.getSku()),
+                getProductEntryId(commercetoolsProduct.getKey(), variant.getSku()),
                 contentfulProductDraft,
                 tenant);
 
@@ -158,7 +150,6 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
 
     return productEntry;
   }
-
 
   /**
    * Updates an existing Contentful product entry with changes from Commercetools.
@@ -191,7 +182,6 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
     // 3. Fetch existing attributes from Contentful
     Map<String, ContentfulAttributeEntry> attributeEntryMap =
         ContentfulCommonMethods.mapOldAttributes(existingProduct, tenant);
-
 
     // 4. Get the current attributes from the commercetools product
     List<CommercetoolsProductCatalogData.ProductData.ProductVariant.Attribute> attributes =
@@ -240,9 +230,13 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
     if (!attributesToDelete.isEmpty()) {
       for (ContentfulAttributeEntry contentfulAttributeEntry : attributesToDelete) {
         try {
-          contentfulService.deleteEntryByEntryId(contentfulAttributeEntry.getId(),contentfulAttributeEntry.getVersion(), tenant);
+          contentfulService.deleteEntryByEntryId(
+              contentfulAttributeEntry.getId(), contentfulAttributeEntry.getVersion(), tenant);
         } catch (Exception e) {
-          log.error("Failed to delete attribute with ID {}: {}", contentfulAttributeEntry.getId(), e.getMessage());
+          log.error(
+              "Failed to delete attribute with ID {}: {}",
+              contentfulAttributeEntry.getId(),
+              e.getMessage());
         }
       }
     }
@@ -278,13 +272,11 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
     return existingProduct;
   }
 
-
   /**
-   * Updates an existing Contentful attribute entry with new values from Commercetools.
-   * Handles synchronization of attribute values between Commercetools and Contentful by:
-   * - Adding new values that exist in Commercetools but not in Contentful
-   * - Deleting values that exist in Contentful but not in Commercetools
-   * - Updating references to maintain consistency
+   * Updates an existing Contentful attribute entry with new values from Commercetools. Handles
+   * synchronization of attribute values between Commercetools and Contentful by: - Adding new
+   * values that exist in Commercetools but not in Contentful - Deleting values that exist in
+   * Contentful but not in Commercetools - Updating references to maintain consistency
    *
    * @param existingAttributeEntry The existing Contentful attribute entry to update
    * @param attribute The Commercetools attribute containing updated values
@@ -303,13 +295,12 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
     Map<String, Object> commercetoolsValueMap = new HashMap<>();
     LinkedList<?> valuesList = convertAttributeValues(attribute.getValue());
 
-
     // Extract English values from Commercetools attribute values
     for (Object value : valuesList) {
       if (value instanceof Map<?, ?> valueMap) {
-          Object labelObj = valueMap.get("label");
+        Object labelObj = valueMap.get("label");
         if (labelObj instanceof Map<?, ?> labelMap) {
-            String enValue = (String) labelMap.get("en");
+          String enValue = (String) labelMap.get("en");
           // Store with English label as key for comparison
           commercetoolsValueMap.put(enValue, value);
         }
@@ -341,16 +332,20 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
         });
 
     // 5. Identify values to delete (exist in Contentful but not Commercetools)
-    List<ContentfulAttributeValueEntry> entriesToDelete = attributeValueEntryMap.entrySet().stream()
-            .filter(entry -> valuesList.stream()
-                    .noneMatch(value -> {
-                      // Match by 'key' field if value is a Map
-                      if (value instanceof Map<?, ?> valueMap) {
-                        return entry.getKey().equals(valueMap.get("key"));
-                      }
-                      // Direct comparison otherwise
-                      return entry.getKey().equals(value);
-                    }))
+    List<ContentfulAttributeValueEntry> entriesToDelete =
+        attributeValueEntryMap.entrySet().stream()
+            .filter(
+                entry ->
+                    valuesList.stream()
+                        .noneMatch(
+                            value -> {
+                              // Match by 'key' field if value is a Map
+                              if (value instanceof Map<?, ?> valueMap) {
+                                return entry.getKey().equals(valueMap.get("key"));
+                              }
+                              // Direct comparison otherwise
+                              return entry.getKey().equals(value);
+                            }))
             .map(Map.Entry::getValue)
             .toList();
 
@@ -359,10 +354,7 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
     for (ContentfulAttributeValueEntry deletionInfo : entriesToDelete) {
       try {
         contentfulService.deleteEntryByEntryId(
-                deletionInfo.getId(),
-                deletionInfo.getVersion(),
-                tenant
-        );
+            deletionInfo.getId(), deletionInfo.getVersion(), tenant);
         deletedEntryIds.add(deletionInfo.getId());
       } catch (Exception e) {
         log.error("Failed to delete Contentful entry {}", deletionInfo.getId(), e);
@@ -389,7 +381,6 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
     }
   }
 
-
   /**
    * Creates a new Contentful attribute value entry with the specified value.
    *
@@ -412,14 +403,14 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
     return (ContentfulAttributeValueEntry) contentfulService.createEntry(draft, tenant);
   }
 
-
   /**
-   * Compares product-level fields between Contentful and Commercetools and generates
-   * JSON Patch operations for any differences found.
+   * Compares product-level fields between Contentful and Commercetools and generates JSON Patch
+   * operations for any differences found.
    *
    * @param existingProduct The current Contentful product entry to check against
    * @param commercetoolsProduct The source Commercetools product with potential updates
-   * @return ArrayNode containing JSON Patch operations for required updates (empty if no changes needed)
+   * @return ArrayNode containing JSON Patch operations for required updates (empty if no changes
+   *     needed)
    */
   private ArrayNode checkProductLevelUpdates(
       ContentfulProductEntry existingProduct, CommercetoolsProduct commercetoolsProduct) {
@@ -436,11 +427,10 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
       // Create patch operation for name update
       ObjectNode op = objectMapper.createObjectNode();
       op.put("op", "replace"); // Operation type
-      op.put("path", "/fields/productName/en-GB");  // Field path to update
-      op.put("value", newName);   // New value
-      patchOps.add(op);  // Add to operations list
+      op.put("path", "/fields/productName/en-GB"); // Field path to update
+      op.put("value", newName); // New value
+      patchOps.add(op); // Add to operations list
     }
-
 
     // 2. Check for version changes
     String newVersion = commercetoolsProduct.getVersion().toString(); // Adjust based on actual type
@@ -449,15 +439,14 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
 
       // Create patch operation for version update
       ObjectNode versionOp = objectMapper.createObjectNode();
-      versionOp.put("op", "replace");  // Operation type
-      versionOp.put("path", "/fields/productVersion/en-GB");  // Field path to update
-      versionOp.put("value", newVersion);  // New value
+      versionOp.put("op", "replace"); // Operation type
+      versionOp.put("path", "/fields/productVersion/en-GB"); // Field path to update
+      versionOp.put("value", newVersion); // New value
       patchOps.add(versionOp); // Add to operations list
     }
 
-    return patchOps;  // Return all collected patch operations
+    return patchOps; // Return all collected patch operations
   }
-
 
   /**
    * Creates a new Contentful attribute entry with its associated values.
@@ -468,7 +457,11 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
    * @param tenant The tenant identifier for space/environment configuration
    * @return The created Contentful attribute entry
    */
-  private ContentfulAttributeEntry createNewAttribute(CommercetoolsProductCatalogData.ProductData.ProductVariant.Attribute attribute, List<BulkPublishRequest.Item> itemsToPublish, List<ContentfulContentType> attributeLinks, String tenant){
+  private ContentfulAttributeEntry createNewAttribute(
+      CommercetoolsProductCatalogData.ProductData.ProductVariant.Attribute attribute,
+      List<BulkPublishRequest.Item> itemsToPublish,
+      List<ContentfulContentType> attributeLinks,
+      String tenant) {
     // Extract English name from the attribute label
     Object attributeLabelObj = attribute.getLabel();
     Map<?, ?> attributeLabelMap = (Map<?, ?>) attributeLabelObj;
@@ -476,12 +469,11 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
 
     // Initialize builder for attribute fields with the extracted name
     ContentfulAttributeDraft.Fields.FieldsBuilder attributeFieldsBuilder =
-            ContentfulAttributeDraft.Fields.builder()
-                    .attributeName(new LocalizedValue<>(attributeName));
+        ContentfulAttributeDraft.Fields.builder()
+            .attributeName(new LocalizedValue<>(attributeName));
 
     // List to store references to all attribute value entries
     List<ContentfulContentType> attributeValueLinks = new ArrayList<>();
-
 
     // Convert attribute values to a consistent format
     Object attributeValues = attribute.getValue();
@@ -506,11 +498,11 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
 
             // Create the attribute value entry in Contentful
             ContentfulAttributeValueEntry valueEntry =
-                    createAttributeValueEntry(enValue.toString(), tenant);
+                createAttributeValueEntry(enValue.toString(), tenant);
 
             // Add to bulk publish list and store reference
             itemsToPublish.add(
-                    new BulkPublishRequest.Item(valueEntry.getId(), valueEntry.getVersion()));
+                new BulkPublishRequest.Item(valueEntry.getId(), valueEntry.getVersion()));
 
             attributeValueLinks.add(new ContentfulContentType(valueEntry.getSys().getId()));
           }
@@ -523,17 +515,15 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
 
     // Build complete attribute draft
     ContentfulAttributeDraft contentfulAttributeDraft =
-            ContentfulAttributeDraft.builder().fields(attributeFieldsBuilder.build()).build();
-
+        ContentfulAttributeDraft.builder().fields(attributeFieldsBuilder.build()).build();
 
     // Create the main attribute entry in Contentful
     ContentfulAttributeEntry attributeEntry =
-            (ContentfulAttributeEntry)
-                    contentfulService.createEntry(contentfulAttributeDraft, tenant);
+        (ContentfulAttributeEntry) contentfulService.createEntry(contentfulAttributeDraft, tenant);
 
     // Add to bulk publish list and store reference
     itemsToPublish.add(
-            new BulkPublishRequest.Item(attributeEntry.getId(), attributeEntry.getVersion()));
+        new BulkPublishRequest.Item(attributeEntry.getId(), attributeEntry.getVersion()));
 
     attributeLinks.add(new ContentfulContentType(attributeEntry.getSys().getId()));
 

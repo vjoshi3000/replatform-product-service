@@ -110,7 +110,8 @@ public class RetrofitConfiguration {
       BackboneAuthInterceptor coreAuthInterceptor,
       ObjectMapper mapper,
       @Value("${backbone.url}") String backboneUrl) {
-    return createRetrofit(backboneUrl, createHttpClient(coreAuthInterceptor)).create(BackboneClient.class);
+    return createRetrofit(backboneUrl, createHttpClient(coreAuthInterceptor))
+        .create(BackboneClient.class);
   }
 
   @Bean

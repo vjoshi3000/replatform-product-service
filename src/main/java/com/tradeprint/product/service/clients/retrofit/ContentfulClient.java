@@ -10,8 +10,8 @@ import okhttp3.RequestBody;
 import okhttp3.ResponseBody;
 import retrofit2.Call;
 import retrofit2.http.Body;
-import retrofit2.http.GET;
 import retrofit2.http.DELETE;
+import retrofit2.http.GET;
 import retrofit2.http.Header;
 import retrofit2.http.Headers;
 import retrofit2.http.PATCH;
@@ -133,9 +133,9 @@ public interface ContentfulClient {
   @Headers("Content-Type: application/vnd.contentful.management.v1+json")
   @DELETE("spaces/{spaceId}/environments/{environmentId}/entries/{entryId}/published")
   Call<ContentfulEntry> unpublishEntry(
-          @Path("entryId") String entryId,
-          @Header("X-Tenant") String tenant,
-          @Header("X-Contentful-Version") Integer contentfulVersion);
+      @Path("entryId") String entryId,
+      @Header("X-Tenant") String tenant,
+      @Header("X-Contentful-Version") Integer contentfulVersion);
 
   /**
    * Deletes a Contentful entry

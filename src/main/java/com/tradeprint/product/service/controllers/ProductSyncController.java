@@ -66,6 +66,26 @@ public class ProductSyncController {
     return ResponseEntity.ok(new ProductSyncResponse("Sync successful", true, newProductEntryId));
   }
 
+  @Operation(
+      summary = "Sync legacy product in CMS (Contentful) from ctools",
+      description = "Synchronizes a legacy product with the specified action (Publish, Unpublish)")
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "Successful sync",
+            content =
+                @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = ProductSyncResponse.class),
+                    examples = {
+                      @ExampleObject(
+                          name = "SuccessExample",
+                          summary = "Successful product sync",
+                          value =
+                              "{\"message\": \"Product synced successfully\", \"isSuccessful\": true, \"entryId\": \"12345\"}")
+                    }))
+      })
   @PostMapping("/legacy-sync/products/{productKey}/")
   public ResponseEntity<ProductSyncResponse> syncLegacyProduct(
       @PathVariable String tenant,

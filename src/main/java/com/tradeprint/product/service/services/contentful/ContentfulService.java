@@ -242,6 +242,34 @@ public class ContentfulService {
   }
 
   /**
+   * Retrieves all products by product key.
+   *
+   * @param productKey Product identifier key
+   * @param tenant Tenant space configuration
+   * @return Previous product version entry or null if none exists
+   */
+  @SneakyThrows
+  public List<ContentfulProductEntry> getAllProductsByProductKey(String productKey, String tenant) {
+    Map<String, Object> queryParams =
+        new ContentfulQueryBuilder()
+            .contentType("product")
+            .filterByField("productKey", productKey)
+            .build();
+
+    Response<ContentfulProductQuery> response =
+        contentfulClient.queryContentful(tenant, queryParams).execute();
+    responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", null);
+    ContentfulProductQuery responseBody = response.body();
+
+    if (responseBody == null || responseBody.getTotal() < 1 || responseBody.getItems().isEmpty()) {
+      log.info("No product exist with productKey : {}", productKey);
+      return null;
+    }
+
+    return responseBody.getItems();
+  }
+
+  /**
    * Retrieves the previous version of a product entry.
    *
    * @param variantKey Product identifier key

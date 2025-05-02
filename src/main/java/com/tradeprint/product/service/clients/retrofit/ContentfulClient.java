@@ -10,6 +10,7 @@ import okhttp3.RequestBody;
 import okhttp3.ResponseBody;
 import retrofit2.Call;
 import retrofit2.http.Body;
+import retrofit2.http.DELETE;
 import retrofit2.http.GET;
 import retrofit2.http.Header;
 import retrofit2.http.Headers;
@@ -120,4 +121,31 @@ public interface ContentfulClient {
   @GET("spaces/{spaceId}/environments/{environmentId}/entries")
   Call<ContentfulProductQuery> queryContentful(
       @Header("X-Tenant") String tenant, @QueryMap Map<String, Object> queryParams);
+
+  /**
+   * Unpublishes an entry to remove it from public availability
+   *
+   * @param entryId ID of the entry to unpublish
+   * @param tenant Tenant configuration identifier
+   * @param contentfulVersion Entry version to unpublish
+   * @return Call wrapper with unpublish operation result
+   */
+  @Headers("Content-Type: application/vnd.contentful.management.v1+json")
+  @DELETE("spaces/{spaceId}/environments/{environmentId}/entries/{entryId}/published")
+  Call<ContentfulEntry> unpublishEntry(
+      @Path("entryId") String entryId,
+      @Header("X-Tenant") String tenant,
+      @Header("X-Contentful-Version") Integer contentfulVersion);
+
+  /**
+   * Deletes a Contentful entry
+   *
+   * @param entryId ID of the entry to delete
+   * @param tenant Tenant configuration identifier
+   * @return Call wrapper with delete operation result
+   */
+  @Headers("Content-Type: application/vnd.contentful.management.v1+json")
+  @DELETE("spaces/{spaceId}/environments/{environmentId}/entries/{entryId}")
+  Call<ContentfulEntry> deleteEntry(
+      @Path("entryId") String entryId, @Header("X-Tenant") String tenant);
 }

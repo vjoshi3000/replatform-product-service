@@ -26,4 +26,10 @@ public class TenantConfiguration {
   private String algoliaIndexName;
   private String algoliaApplicationId;
   private String algoliaApiKey;
+
+  // Backbone related configuration
+  private String backboneWorkspace;
+  private String backboneWorkspaceEnv;
+  private String backboneClientId;
+  private String backboneClientSecret;
 }

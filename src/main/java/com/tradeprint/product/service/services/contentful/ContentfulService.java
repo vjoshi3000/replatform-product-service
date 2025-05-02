@@ -241,6 +241,45 @@ public class ContentfulService {
     return responseBody.getItems().get(0);
   }
 
+  /**
+   * Retrieves the previous version of a product entry.
+   *
+   * @param variantKey Product identifier key
+   * @param tenant Tenant space configuration
+   * @return Previous product version entry or null if none exists
+   */
+  @SneakyThrows
+  public ContentfulProductEntry getProductByVariantKey(String variantKey, String tenant) {
+    Map<String, Object> queryParams =
+        new ContentfulQueryBuilder()
+            .contentType("product")
+            .filterByField("variantKey", variantKey)
+            .orderBy("productVersion", true) // Descending order
+            .limit(1)
+            .build();
+
+    Response<ContentfulProductQuery> response =
+        contentfulClient.queryContentful(tenant, queryParams).execute();
+    responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", null);
+    ContentfulProductQuery responseBody = response.body();
+
+    if (responseBody == null || responseBody.getTotal() < 1 || responseBody.getItems().isEmpty()) {
+      log.info("No product exist with variantKey: {}", variantKey);
+      return null;
+    }
+
+    return responseBody.getItems().get(0);
+  }
+
+  @SneakyThrows
+  public void deleteEntryByEntryId(String entryId, Integer version, String tenant) {
+    // Unpublish entry
+    contentfulClient.unpublishEntry(entryId, tenant, version).execute();
+
+    Response<ContentfulEntry> response = contentfulClient.deleteEntry(entryId, tenant).execute();
+    responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", null);
+  }
+
   private String buildProductPageQuery(String entryId) {
     return "query { ProductPage: productPage(id: \""
         + entryId

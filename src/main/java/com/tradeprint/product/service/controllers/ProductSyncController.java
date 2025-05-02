@@ -66,7 +66,7 @@ public class ProductSyncController {
     return ResponseEntity.ok(new ProductSyncResponse("Sync successful", true, newProductEntryId));
   }
 
-  @PostMapping("/legacy-sync/products/{productKey}/versions/")
+  @PostMapping("/legacy-sync/products/{productKey}/")
   public ResponseEntity<ProductSyncResponse> syncLegacyProduct(
       @PathVariable String tenant,
       @PathVariable String productKey,

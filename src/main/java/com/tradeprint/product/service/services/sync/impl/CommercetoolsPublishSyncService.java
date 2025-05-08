@@ -230,7 +230,7 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
     if (!attributesToDelete.isEmpty()) {
       for (ContentfulAttributeEntry contentfulAttributeEntry : attributesToDelete) {
         try {
-          contentfulService.deleteEntryByEntryId(
+          contentfulService.unpublishAndDeleteEntryByEntryId(
               contentfulAttributeEntry.getId(), contentfulAttributeEntry.getVersion(), tenant);
         } catch (Exception e) {
           log.error(
@@ -353,7 +353,7 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
     List<String> deletedEntryIds = new ArrayList<>();
     for (ContentfulAttributeValueEntry deletionInfo : entriesToDelete) {
       try {
-        contentfulService.deleteEntryByEntryId(
+        contentfulService.unpublishAndDeleteEntryByEntryId(
             deletionInfo.getId(), deletionInfo.getVersion(), tenant);
         deletedEntryIds.add(deletionInfo.getId());
       } catch (Exception e) {

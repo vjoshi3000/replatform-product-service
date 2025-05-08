@@ -3,12 +3,11 @@ package com.tradeprint.product.service.services.sync.impl;
 import com.tradeprint.product.service.enums.ProductSyncAction;
 import com.tradeprint.product.service.exceptions.BusinessException;
 import com.tradeprint.product.service.exceptions.ErrorCode;
-import com.tradeprint.product.service.models.contentful.ContentfulAttributeEntry;
-import com.tradeprint.product.service.models.contentful.ContentfulAttributeValueEntry;
-import com.tradeprint.product.service.models.contentful.ContentfulContentType;
-import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
+import com.tradeprint.product.service.models.contentful.*;
 import com.tradeprint.product.service.services.contentful.ContentfulService;
 import com.tradeprint.product.service.services.sync.ProductSyncService;
+
+import java.util.ArrayList;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,6 +21,8 @@ public class CommercetoolsUnpublishSyncService implements ProductSyncService {
   public ContentfulProductEntry sync(String productKey, Integer version, String tenant) {
     List<ContentfulProductEntry> productEntries =
         contentfulService.getAllProductsByProductKey(productKey, tenant);
+
+    List<BulkUnpublishRequest.Item> itemsToUnpublishAndDelete = new ArrayList<>();
 
     if (productEntries == null) {
       throw new BusinessException(
@@ -42,17 +43,21 @@ public class CommercetoolsUnpublishSyncService implements ProductSyncService {
                     (ContentfulAttributeValueEntry)
                         contentfulService.fetchEntry(
                             attributeValueContent.getSys().getId(), tenant);
-                contentfulService.deleteEntryByEntryId(
-                    attributeValueEntry.getId(), attributeValueEntry.getVersion(), tenant);
+                itemsToUnpublishAndDelete.add(new BulkUnpublishRequest.Item(attributeValueEntry.getId()));
               }
             }
-            contentfulService.deleteEntryByEntryId(
-                attributeEntry.getId(), attributeEntry.getVersion(), tenant);
+            itemsToUnpublishAndDelete.add(new BulkUnpublishRequest.Item(attributeEntry.getId()));
           }
         }
-        contentfulService.deleteEntryByEntryId(
-            productEntry.getId(), productEntry.getVersion(), tenant);
+        itemsToUnpublishAndDelete.add(new BulkUnpublishRequest.Item(productEntry.getId()));
       }
+    }
+
+    contentfulService.bulkUnPublishEntries(itemsToUnpublishAndDelete,tenant);
+
+    // Now loop over this and delete
+    for(BulkUnpublishRequest.Item item : itemsToUnpublishAndDelete){
+      contentfulService.deleteEntryByEntryId(item.getSys().getId(),tenant);
     }
 
     return productEntries.get(0);

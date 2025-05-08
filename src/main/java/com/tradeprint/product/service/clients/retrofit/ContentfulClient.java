@@ -1,9 +1,6 @@
 package com.tradeprint.product.service.clients.retrofit;
 
-import com.tradeprint.product.service.models.contentful.BulkPublishRequest;
-import com.tradeprint.product.service.models.contentful.ContentfulEntry;
-import com.tradeprint.product.service.models.contentful.ContentfulEntryDraft;
-import com.tradeprint.product.service.models.contentful.ContentfulProductQuery;
+import com.tradeprint.product.service.models.contentful.*;
 import com.tradeprint.product.service.utils.contentful.ContentfulQueryBuilder;
 import java.util.Map;
 import okhttp3.RequestBody;
@@ -99,6 +96,10 @@ public interface ContentfulClient {
   @POST("spaces/{spaceId}/environments/{environmentId}/bulk_actions/publish")
   Call<ResponseBody> bulkPublish(
       @Header("X-Tenant") String tenant, @Body BulkPublishRequest request);
+
+  @POST("spaces/{spaceId}/environments/{environmentId}/bulk_actions/unpublish")
+  Call<ResponseBody> bulkUnpublish(
+      @Header("X-Tenant") String tenant, @Body BulkUnpublishRequest request);
 
   /**
    * Retrieves a specific Contentful entry by ID

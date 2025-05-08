@@ -7,14 +7,10 @@ import com.tradeprint.product.service.clients.retrofit.ContentfulClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulGraphqlClient;
 import com.tradeprint.product.service.constant.ServiceNames;
 import com.tradeprint.product.service.exceptions.RetrofitResponseCodeHandler;
-import com.tradeprint.product.service.models.contentful.BulkPublishRequest;
-import com.tradeprint.product.service.models.contentful.ContentfulEntry;
-import com.tradeprint.product.service.models.contentful.ContentfulEntryDraft;
-import com.tradeprint.product.service.models.contentful.ContentfulProduct;
-import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
-import com.tradeprint.product.service.models.contentful.ContentfulProductQuery;
+import com.tradeprint.product.service.models.contentful.*;
 import com.tradeprint.product.service.utils.contentful.ContentfulQueryBuilder;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -177,6 +173,33 @@ public class ContentfulService {
         response, ServiceNames.CONTENTFUL_SERVICE, "Failed To publish Bulk entry into contentful");
   }
 
+  @SneakyThrows
+  public void bulkUnPublishEntries(List<BulkUnpublishRequest.Item> items, String tenant) {
+    if (items.isEmpty()) return;
+
+    final int CHUNK_SIZE = 200; // Contentful's bulk operation limit
+    List<List<BulkUnpublishRequest.Item>> chunks = new ArrayList<>();
+
+    // Split items into chunks of 200
+    for (int i = 0; i < items.size(); i += CHUNK_SIZE) {
+      chunks.add(items.subList(i, Math.min(items.size(), i + CHUNK_SIZE)));
+    }
+
+    // Process each chunk
+    for (List<BulkUnpublishRequest.Item> chunk : chunks) {
+      BulkUnpublishRequest request = new BulkUnpublishRequest();
+      BulkUnpublishRequest.Entities entities = new BulkUnpublishRequest.Entities();
+      entities.setItems(chunk);
+      request.setEntities(entities);
+
+      Response<ResponseBody> response = contentfulClient.bulkUnpublish(tenant, request).execute();
+      responseCodeHandler.throwErrorIfResponseNotOk(
+          response,
+          ServiceNames.CONTENTFUL_SERVICE,
+          "Failed To unpublish Bulk entry into contentful");
+    }
+  }
+
   /**
    * Applies JSON patch operations to an existing entry.
    *
@@ -300,9 +323,16 @@ public class ContentfulService {
   }
 
   @SneakyThrows
-  public void deleteEntryByEntryId(String entryId, Integer version, String tenant) {
+  public void unpublishAndDeleteEntryByEntryId(String entryId, Integer version, String tenant) {
     // Unpublish entry
     contentfulClient.unpublishEntry(entryId, tenant, version).execute();
+
+    Response<ContentfulEntry> response = contentfulClient.deleteEntry(entryId, tenant).execute();
+    responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", null);
+  }
+
+  @SneakyThrows
+  public void deleteEntryByEntryId(String entryId, String tenant) {
 
     Response<ContentfulEntry> response = contentfulClient.deleteEntry(entryId, tenant).execute();
     responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", null);

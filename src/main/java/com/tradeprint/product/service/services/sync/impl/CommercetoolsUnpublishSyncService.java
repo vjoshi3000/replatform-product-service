@@ -25,7 +25,7 @@ public class CommercetoolsUnpublishSyncService implements ProductSyncService {
 
     if (productEntries == null) {
       throw new BusinessException(
-              ErrorCode.BAD_REQUEST, "Unsuccessful sync attempt: Product not eligible for CMS sync");
+          ErrorCode.BAD_REQUEST, "Unsuccessful sync attempt: Product not eligible for CMS sync");
     }
 
     if (!productEntries.isEmpty()) {

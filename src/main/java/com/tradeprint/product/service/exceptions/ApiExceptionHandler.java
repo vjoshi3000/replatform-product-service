@@ -317,8 +317,9 @@ public class ApiExceptionHandler {
       String pattern2 = "/v0/tenants/{tenant}/legacy-sync/products/{productKey}";
       if (pathMatcher.match(pattern1, uri) || pathMatcher.match(pattern2, uri)) {
         try {
-          if(pathMatcher.match(pattern1, uri)){
-            Map<String, String> pathVariables = pathMatcher.extractUriTemplateVariables(pattern1, uri);
+          if (pathMatcher.match(pattern1, uri)) {
+            Map<String, String> pathVariables =
+                pathMatcher.extractUriTemplateVariables(pattern1, uri);
             String tenant = pathVariables.get("tenant");
             String productId = pathVariables.get("productId");
             int productVersion;
@@ -329,11 +330,12 @@ public class ApiExceptionHandler {
               productVersion = 0;
             }
             String slackMessage =
-                    buildSlackMessageForProductSyncFailure(
-                            tenant, productId, productVersion, action, correlationId, ex.getMessage());
+                buildSlackMessageForProductSyncFailure(
+                    tenant, productId, productVersion, action, correlationId, ex.getMessage());
             slackNotificationService.sendNotification(slackMessage);
-          }else{
-            Map<String, String> pathVariables = pathMatcher.extractUriTemplateVariables(pattern2, uri);
+          } else {
+            Map<String, String> pathVariables =
+                pathMatcher.extractUriTemplateVariables(pattern2, uri);
             String tenant = pathVariables.get("tenant");
             String productId = pathVariables.get("productId");
             int productVersion;
@@ -344,8 +346,8 @@ public class ApiExceptionHandler {
               productVersion = 0;
             }
             String slackMessage =
-                    buildSlackMessageForProductSyncFailure(
-                            tenant, productId, productVersion, action, correlationId, ex.getMessage());
+                buildSlackMessageForProductSyncFailure(
+                    tenant, productId, productVersion, action, correlationId, ex.getMessage());
             slackNotificationService.sendNotification(slackMessage);
           }
 

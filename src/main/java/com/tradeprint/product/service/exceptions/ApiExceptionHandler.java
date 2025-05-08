@@ -313,8 +313,8 @@ public class ApiExceptionHandler {
       String action = request.getParameter("action");
       String correlationId =
           servletRequest.getHeader("X-Correlation-ID"); // Get correlation ID from headers
-      String pattern1 = "/v0/tenants/{tenant}/sync/products/{productId}/versions/{version}";
-      String pattern2 = "/v0/tenants/{tenant}/legacy-sync/products/{productKey}";
+      String pattern1 = "/v0/tenants/{tenant}/sync/products/{productId}/versions/{version}/";
+      String pattern2 = "/v0/tenants/{tenant}/sync/legacy-sync/products/{productKey}/";
       if (pathMatcher.match(pattern1, uri) || pathMatcher.match(pattern2, uri)) {
         try {
           if (pathMatcher.match(pattern1, uri)) {

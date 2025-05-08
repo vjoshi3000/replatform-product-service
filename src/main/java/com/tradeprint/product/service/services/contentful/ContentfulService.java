@@ -194,10 +194,9 @@ public class ContentfulService {
 
       Response<ResponseBody> response = contentfulClient.bulkUnpublish(tenant, request).execute();
       responseCodeHandler.throwErrorIfResponseNotOk(
-              response,
-              ServiceNames.CONTENTFUL_SERVICE,
-              "Failed To unpublish Bulk entry into contentful"
-      );
+          response,
+          ServiceNames.CONTENTFUL_SERVICE,
+          "Failed To unpublish Bulk entry into contentful");
     }
   }
 

@@ -6,7 +6,6 @@ import com.tradeprint.product.service.exceptions.ErrorCode;
 import com.tradeprint.product.service.models.contentful.*;
 import com.tradeprint.product.service.services.contentful.ContentfulService;
 import com.tradeprint.product.service.services.sync.ProductSyncService;
-
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AllArgsConstructor;
@@ -43,7 +42,8 @@ public class CommercetoolsUnpublishSyncService implements ProductSyncService {
                     (ContentfulAttributeValueEntry)
                         contentfulService.fetchEntry(
                             attributeValueContent.getSys().getId(), tenant);
-                itemsToUnpublishAndDelete.add(new BulkUnpublishRequest.Item(attributeValueEntry.getId()));
+                itemsToUnpublishAndDelete.add(
+                    new BulkUnpublishRequest.Item(attributeValueEntry.getId()));
               }
             }
             itemsToUnpublishAndDelete.add(new BulkUnpublishRequest.Item(attributeEntry.getId()));
@@ -53,11 +53,11 @@ public class CommercetoolsUnpublishSyncService implements ProductSyncService {
       }
     }
 
-    contentfulService.bulkUnPublishEntries(itemsToUnpublishAndDelete,tenant);
+    contentfulService.bulkUnPublishEntries(itemsToUnpublishAndDelete, tenant);
 
     // Now loop over this and delete
-    for(BulkUnpublishRequest.Item item : itemsToUnpublishAndDelete){
-      contentfulService.deleteEntryByEntryId(item.getSys().getId(),tenant);
+    for (BulkUnpublishRequest.Item item : itemsToUnpublishAndDelete) {
+      contentfulService.deleteEntryByEntryId(item.getSys().getId(), tenant);
     }
 
     return productEntries.get(0);

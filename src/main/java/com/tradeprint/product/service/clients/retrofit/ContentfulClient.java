@@ -99,7 +99,7 @@ public interface ContentfulClient {
 
   @POST("spaces/{spaceId}/environments/{environmentId}/bulk_actions/unpublish")
   Call<ResponseBody> bulkUnpublish(
-          @Header("X-Tenant") String tenant, @Body BulkUnpublishRequest request);
+      @Header("X-Tenant") String tenant, @Body BulkUnpublishRequest request);
 
   /**
    * Retrieves a specific Contentful entry by ID

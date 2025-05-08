@@ -1,6 +1,8 @@
 package com.tradeprint.product.service.services.sync.impl;
 
 import com.tradeprint.product.service.enums.ProductSyncAction;
+import com.tradeprint.product.service.exceptions.BusinessException;
+import com.tradeprint.product.service.exceptions.ErrorCode;
 import com.tradeprint.product.service.models.contentful.ContentfulAttributeEntry;
 import com.tradeprint.product.service.models.contentful.ContentfulAttributeValueEntry;
 import com.tradeprint.product.service.models.contentful.ContentfulContentType;
@@ -21,7 +23,12 @@ public class CommercetoolsUnpublishSyncService implements ProductSyncService {
     List<ContentfulProductEntry> productEntries =
         contentfulService.getAllProductsByProductKey(productKey, tenant);
 
-    if (productEntries != null && !productEntries.isEmpty()) {
+    if (productEntries == null) {
+      throw new BusinessException(
+          ErrorCode.BAD_REQUEST, "Unsuccessful sync attempt: Product not eligible for CMS sync");
+    }
+
+    if (!productEntries.isEmpty()) {
       for (ContentfulProductEntry productEntry : productEntries) {
         if (productEntry.getAttributes() != null) {
           for (ContentfulContentType attributeContent : productEntry.getAttributes()) {
@@ -48,7 +55,6 @@ public class CommercetoolsUnpublishSyncService implements ProductSyncService {
       }
     }
 
-    assert productEntries != null;
     return productEntries.get(0);
   }
 

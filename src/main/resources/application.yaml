@@ -75,7 +75,7 @@ contentful:
     url: https://graphql.contentful.com/
 slack:
   base-url: https://hooks.slack.com
-  webhook-url: /workflows/T0AH0C7PS/A059DT70WRF/461883470554104145/1kQhrIR3hdLx64AVya35AaFH
+  webhook-url: services/T0AH0C7PS/B08P1PADQ94/URuSTrBmyUN6x6Gx2rM9C50e
 
 springdoc:
   swagger-ui:

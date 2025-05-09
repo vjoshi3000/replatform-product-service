@@ -87,6 +87,7 @@ public class ProductSyncController {
                     }))
       })
   @PostMapping("/legacy-sync/products/{productKey}/")
+  // TOOD: remove trailing slash
   public ResponseEntity<ProductSyncResponse> syncLegacyProduct(
       @PathVariable String tenant,
       @PathVariable String productKey,

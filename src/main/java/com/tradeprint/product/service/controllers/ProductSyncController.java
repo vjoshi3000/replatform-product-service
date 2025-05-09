@@ -86,8 +86,7 @@ public class ProductSyncController {
                               "{\"message\": \"Product synced successfully\", \"isSuccessful\": true, \"entryId\": \"12345\"}")
                     }))
       })
-  @PostMapping("/legacy-sync/products/{productKey}/")
-  // TOOD: remove trailing slash
+  @PostMapping("/legacy-sync/products/{productKey}")
   public ResponseEntity<ProductSyncResponse> syncLegacyProduct(
       @PathVariable String tenant,
       @PathVariable String productKey,

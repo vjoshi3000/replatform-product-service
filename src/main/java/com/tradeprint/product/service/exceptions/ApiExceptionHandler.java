@@ -337,7 +337,7 @@ public class ApiExceptionHandler {
             Map<String, String> pathVariables =
                 pathMatcher.extractUriTemplateVariables(pattern2, uri);
             String tenant = pathVariables.get("tenant");
-            String productId = pathVariables.get("productId");
+            String productKey = pathVariables.get("productKey");
             int productVersion;
             try {
               productVersion = Integer.parseInt(pathVariables.get("version"));
@@ -347,7 +347,7 @@ public class ApiExceptionHandler {
             }
             String slackMessage =
                 buildSlackMessageForProductSyncFailure(
-                    tenant, productId, productVersion, action, correlationId, ex.getMessage());
+                    tenant, productKey, productVersion, action, correlationId, ex.getMessage());
             slackNotificationService.sendNotification(slackMessage);
           }
 

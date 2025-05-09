@@ -23,6 +23,7 @@ import okhttp3.MediaType;
 import okhttp3.RequestBody;
 import okhttp3.ResponseBody;
 import org.json.JSONObject;
+import org.springframework.http.HttpStatus;
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Recover;
 import org.springframework.retry.annotation.Retryable;
@@ -133,6 +134,11 @@ public class ContentfulService {
   @SneakyThrows
   public ContentfulEntry fetchEntry(String entryId, String tenant) {
     Response<ContentfulEntry> response = contentfulClient.fetchEntry(entryId, tenant).execute();
+
+    if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+      throw new RateLimitExceededException("Contentful rate limit exceeded");
+    }
+
     responseCodeHandler.throwErrorIfResponseNotOk(
         response,
         ServiceNames.CONTENTFUL_SERVICE,
@@ -369,6 +375,11 @@ public class ContentfulService {
   public void deleteEntryByEntryId(String entryId, String tenant) {
 
     Response<ContentfulEntry> response = contentfulClient.deleteEntry(entryId, tenant).execute();
+
+    if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+      throw new RateLimitExceededException("Contentful rate limit exceeded");
+    }
+
     responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", null);
   }
 

@@ -6,6 +6,9 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.tradeprint.product.service.clients.retrofit.ContentfulClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulGraphqlClient;
 import com.tradeprint.product.service.constant.ServiceNames;
+import com.tradeprint.product.service.exceptions.BusinessException;
+import com.tradeprint.product.service.exceptions.ErrorCode;
+import com.tradeprint.product.service.exceptions.RateLimitExceededException;
 import com.tradeprint.product.service.exceptions.RetrofitResponseCodeHandler;
 import com.tradeprint.product.service.models.contentful.*;
 import com.tradeprint.product.service.utils.contentful.ContentfulQueryBuilder;
@@ -20,6 +23,9 @@ import okhttp3.MediaType;
 import okhttp3.RequestBody;
 import okhttp3.ResponseBody;
 import org.json.JSONObject;
+import org.springframework.retry.annotation.Backoff;
+import org.springframework.retry.annotation.Recover;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import retrofit2.Response;
 
@@ -120,6 +126,10 @@ public class ContentfulService {
    * @param tenant Tenant identifier for space configuration
    * @return Full entry data
    */
+  @Retryable(
+      retryFor = {RateLimitExceededException.class},
+      maxAttempts = 3,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
   @SneakyThrows
   public ContentfulEntry fetchEntry(String entryId, String tenant) {
     Response<ContentfulEntry> response = contentfulClient.fetchEntry(entryId, tenant).execute();
@@ -128,6 +138,25 @@ public class ContentfulService {
         ServiceNames.CONTENTFUL_SERVICE,
         "Failed to fetch entry with ID: " + entryId + " Entry not Found in Contentful");
     return response.body();
+  }
+
+  @Recover
+  public ContentfulEntry recoverFetchEntry(
+      RateLimitExceededException e, String entryId, String tenant) {
+    log.error(
+        "Failed to fetch entry after retries. Entry ID: {}, Tenant: {}, Error: {}",
+        entryId,
+        tenant,
+        e.getMessage(),
+        e);
+    throw new BusinessException(
+        ErrorCode.TOO_MANY_REQUESTS,
+        "Failed to fetch entry after retries: "
+            + e.getMessage()
+            + " Entry Id: "
+            + entryId
+            + ", Tenant: "
+            + tenant);
   }
 
   /**
@@ -174,7 +203,7 @@ public class ContentfulService {
   }
 
   @SneakyThrows
-  public void bulkUnPublishEntries(List<BulkUnpublishRequest.Item> items, String tenant) {
+  public void bulkUnpublishEntries(List<BulkUnpublishRequest.Item> items, String tenant) {
     if (items.isEmpty()) return;
 
     final int CHUNK_SIZE = 200; // Contentful's bulk operation limit
@@ -198,6 +227,7 @@ public class ContentfulService {
           ServiceNames.CONTENTFUL_SERVICE,
           "Failed To unpublish Bulk entry into contentful");
     }
+    Thread.sleep(1000);
   }
 
   /**
@@ -331,11 +361,30 @@ public class ContentfulService {
     responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", null);
   }
 
+  @Retryable(
+      retryFor = {RateLimitExceededException.class},
+      maxAttempts = 3,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
   @SneakyThrows
   public void deleteEntryByEntryId(String entryId, String tenant) {
 
     Response<ContentfulEntry> response = contentfulClient.deleteEntry(entryId, tenant).execute();
     responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", null);
+  }
+
+  @Recover
+  public void recoverDeleteEntryByEntryId(
+      RateLimitExceededException e, String entryId, String tenant) {
+    log.error(
+        "Failed to delete entry after retries. Entry ID: {}, Tenant: {}, Error: {}",
+        entryId,
+        tenant,
+        e.getMessage(),
+        e);
+
+    throw new BusinessException(
+        ErrorCode.TOO_MANY_REQUESTS,
+        "Failed to delete entry after retries. Entry ID: " + entryId + ", Tenant: " + tenant);
   }
 
   private String buildProductPageQuery(String entryId) {

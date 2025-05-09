@@ -129,12 +129,7 @@ public class ContentfulService {
   @Retryable(
       retryFor = {RateLimitExceededException.class},
       maxAttempts = 3,
-      backoff =
-          @Backoff(
-              delay = 1000,
-              multiplier = 2,
-              maxDelay = 10000
-              ))
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
   @SneakyThrows
   public ContentfulEntry fetchEntry(String entryId, String tenant) {
     Response<ContentfulEntry> response = contentfulClient.fetchEntry(entryId, tenant).execute();

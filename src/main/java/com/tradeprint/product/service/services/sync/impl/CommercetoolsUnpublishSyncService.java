@@ -9,6 +9,7 @@ import com.tradeprint.product.service.services.sync.ProductSyncService;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AllArgsConstructor;
+import lombok.SneakyThrows;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -17,6 +18,7 @@ public class CommercetoolsUnpublishSyncService implements ProductSyncService {
   private final ContentfulService contentfulService;
 
   @Override
+  @SneakyThrows
   public ContentfulProductEntry sync(String productKey, Integer version, String tenant) {
     List<ContentfulProductEntry> productEntries =
         contentfulService.getAllProductsByProductKey(productKey, tenant);
@@ -53,7 +55,9 @@ public class CommercetoolsUnpublishSyncService implements ProductSyncService {
       }
     }
 
-    contentfulService.bulkUnPublishEntries(itemsToUnpublishAndDelete, tenant);
+    contentfulService.bulkUnpublishEntries(itemsToUnpublishAndDelete, tenant);
+
+    Thread.sleep(5000);
 
     // Now loop over this and delete
     for (BulkUnpublishRequest.Item item : itemsToUnpublishAndDelete) {

@@ -14,7 +14,8 @@ public enum ErrorCode {
   CONFLICT("Conflict", 409),
   UNAUTHORIZED("Unauthorized", 401),
   UNPROCESSABLE_ENTITY("Unprocessable entity", 422),
-  FORBIDDEN("Forbidden", 403);
+  FORBIDDEN("Forbidden", 403),
+  TOO_MANY_REQUESTS("TooManyRequests", 429);
   private final String value;
   private final int code;
 }

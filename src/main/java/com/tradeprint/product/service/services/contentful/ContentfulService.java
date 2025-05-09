@@ -232,8 +232,8 @@ public class ContentfulService {
           response,
           ServiceNames.CONTENTFUL_SERVICE,
           "Failed To unpublish Bulk entry into contentful");
+      Thread.sleep(1000);
     }
-    Thread.sleep(1000);
   }
 
   /**

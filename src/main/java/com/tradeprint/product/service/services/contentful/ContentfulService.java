@@ -208,6 +208,10 @@ public class ContentfulService {
         response, ServiceNames.CONTENTFUL_SERVICE, "Failed To publish Bulk entry into contentful");
   }
 
+  @Retryable(
+      retryFor = {RateLimitExceededException.class},
+      maxAttempts = 3,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
   @SneakyThrows
   public void bulkUnpublishEntries(List<BulkUnpublishRequest.Item> items, String tenant) {
     if (items.isEmpty()) return;
@@ -228,12 +232,26 @@ public class ContentfulService {
       request.setEntities(entities);
 
       Response<ResponseBody> response = contentfulClient.bulkUnpublish(tenant, request).execute();
+
+      if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+        throw new RateLimitExceededException("Contentful rate limit exceeded");
+      }
+
       responseCodeHandler.throwErrorIfResponseNotOk(
           response,
           ServiceNames.CONTENTFUL_SERVICE,
           "Failed To unpublish Bulk entry into contentful");
-      Thread.sleep(1000);
     }
+  }
+
+  @Recover
+  public void bulkUnpublishEntries(
+      RuntimeException e, List<BulkUnpublishRequest.Item> items, String tenant) {
+    log.error("Failed to unpublish entries after multiple attempts: {}", e.getMessage());
+
+    throw new BusinessException(
+        ErrorCode.TOO_MANY_REQUESTS,
+        "Failed to unpublish entries after multiple attempts: " + e.getMessage());
   }
 
   /**

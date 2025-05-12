@@ -51,10 +51,12 @@ image: tradeprintdevops/java17-gradle8-awscli
     - argocd login $ARGOCD_SERVER --username admin --password $ARGOCD_PASS --insecure
     - git clone -b $GIT_BRANCH https://gitlab3000:$CD_GITLAB_TOKEN@gitlab.com/Tradeprint/replatform/infrastructure/argocd-pipelines.git
     - cd argocd-pipelines/replatform-backend-$APP_ENV-product-service
+    - argocd app get replatform-backend-$APP_ENV-product-service
 
     # Implement blue-green deployment
     - |
       current_dep=$(kubectl describe service $SERVICE_NAME -n backend | grep "Selector:" | awk '{print $2}' | cut -d'=' -f2 | cut -d'-' -f1)
+      echo "current deployment = ${current_dep}"
       inactive_dep=$([ "$current_dep" == "blue" ] && echo "green" || echo "blue")
       
       # Update inactive deployment

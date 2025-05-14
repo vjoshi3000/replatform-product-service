@@ -5,7 +5,9 @@ public enum CacheName {
   /*Tenant config cache */
   TENANT_CONFIGURATION("tenantConfiguration"),
   /*Ctools token cache */
-  TENANT_COMMERCETOOLS_TOKEN("tenantCommercetoolToken");
+  TENANT_COMMERCETOOLS_TOKEN("tenantCommercetoolToken"),
+  /*Backbone token cache*/
+  TENANT_BACKBONE_TOKEN("tenantBackboneToken");
 
   private String cacheName;
 

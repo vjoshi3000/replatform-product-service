@@ -2,6 +2,7 @@ package com.tradeprint.product.service.configs;
 
 import static com.tradeprint.product.service.enums.CacheName.TENANT_COMMERCETOOLS_TOKEN;
 import static com.tradeprint.product.service.enums.CacheName.TENANT_CONFIGURATION;
+import static com.tradeprint.product.service.enums.CacheName.TENANT_BACKBONE_TOKEN;
 
 import com.tradeprint.product.service.models.config.TenantConfiguration;
 import java.util.concurrent.TimeUnit;
@@ -15,7 +16,7 @@ import org.springframework.context.annotation.Configuration;
 public class CacheConfig {
 
   /**
-   * Configures and provides a cache for storing cart configurations.
+   * Configures and provides a cache for storing product service configurations.
    *
    * @return Cache instance for storing Configuration objects related to carts.
    */
@@ -41,5 +42,19 @@ public class CacheConfig {
         .entryCapacity(1000)
         .refreshAhead(false)
         .build();
+  }
+
+  /**
+   * Configures and provides a cache for storing Backbone tokens associated with tenants.
+   *
+   * @return Cache instance for storing CommerceTool tokens.
+   */
+  @Bean
+  public Cache<String, String> tenantBackboneTokenCache() {
+    return new Cache2kBuilder<String, String>() {}.name(TENANT_BACKBONE_TOKEN.getCacheName())
+            .expireAfterWrite(12, TimeUnit.HOURS)
+            .entryCapacity(1000)
+            .refreshAhead(false)
+            .build();
   }
 }

@@ -5,6 +5,7 @@ import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
 import com.tradeprint.product.service.models.response.ProductSyncResponse;
 import com.tradeprint.product.service.services.factory.ProductSyncFactory;
 import com.tradeprint.product.service.services.sync.ProductSyncService;
+import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -53,6 +54,7 @@ public class ProductSyncController {
                               "{\"message\": \"Product synced successfully\", \"isSuccessful\": true, \"entryId\": \"12345\"}")
                     }))
       })
+  @Hidden
   @PostMapping("/products/{productId}/versions/{version}")
   public ResponseEntity<ProductSyncResponse> syncProduct(
       @PathVariable String tenant,

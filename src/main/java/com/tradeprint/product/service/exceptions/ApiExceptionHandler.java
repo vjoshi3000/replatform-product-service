@@ -9,12 +9,16 @@ import static com.tradeprint.product.service.exceptions.ErrorCode.UNAUTHORIZED;
 import static com.tradeprint.product.service.exceptions.ErrorCode.UNKNOWN_ERROR;
 import static com.tradeprint.product.service.exceptions.ErrorCode.UNPROCESSABLE_ENTITY;
 
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import com.tradeprint.product.service.services.SlackNotificationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -59,9 +63,47 @@ public class ApiExceptionHandler {
   protected ResponseEntity<Object> handleHttpMessageNotReadable(
       HttpMessageNotReadableException ex) {
     log.error("Exception caught during processing", ex);
-    BusinessException malformedJsonEx =
-        new BusinessException(
-            BAD_REQUEST, "Request body does not contain valid JSON." + ex.getMessage());
+    Throwable cause = ex.getMostSpecificCause();
+    String errorMessage = "Request body does not contain valid JSON." + ex.getMessage();
+
+    if (cause instanceof MismatchedInputException mis) {
+      String fieldPath =
+          mis.getPath().stream()
+              .map(JsonMappingException.Reference::getFieldName)
+              .filter(Objects::nonNull)
+              .collect(Collectors.joining("."));
+
+      if (fieldPath.isEmpty()) {
+        fieldPath = "unknown";
+      }
+      String targetType =
+          mis.getTargetType() != null ? mis.getTargetType().getSimpleName() : "unknown";
+
+      errorMessage =
+          String.format(
+              "Field '%s' has invalid format or type; expected type '%s'.", fieldPath, targetType);
+    }
+
+    if (cause instanceof InvalidFormatException invalidFormatEx
+        && !invalidFormatEx.getPath().isEmpty()) {
+      String fieldPath =
+          invalidFormatEx.getPath().stream()
+              .map(ref -> ref.getFieldName())
+              .filter(Objects::nonNull)
+              .collect(Collectors.joining("."));
+
+      String expectedType = invalidFormatEx.getTargetType().getSimpleName();
+      Object invalidValueObj = invalidFormatEx.getValue();
+      String receivedValue = String.valueOf(invalidValueObj);
+      String receivedType =
+          (invalidValueObj != null) ? invalidValueObj.getClass().getSimpleName() : "null";
+
+      errorMessage =
+          String.format(
+              "Field '%s' expected type '%s' but received '%s' (type: %s).",
+              fieldPath, expectedType, receivedValue, receivedType);
+    }
+    BusinessException malformedJsonEx = new BusinessException(BAD_REQUEST, errorMessage);
     return generateResponseEntityForApiException(malformedJsonEx);
   }
 

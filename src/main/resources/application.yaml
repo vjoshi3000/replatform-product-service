@@ -1,6 +1,6 @@
 spring:
   profiles:
-    active: '${ACTIVE_PROFILE:local}'
+    active: '${ACTIVE_PROFILE:prod}'
 
 server:
   servlet:

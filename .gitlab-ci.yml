@@ -1,4 +1,4 @@
-image: tradeprintdevops/java17-gradle8-awscli
+image: registry.gitlab.com/tradeprint/replatform/one:java17-gradle8-awscli
 # Base configuration that can be extended
 .base_config:
   cache: []  # Override cache configuration to be empty
@@ -31,7 +31,7 @@ image: tradeprintdevops/java17-gradle8-awscli
     echo "${CI_COMMIT_SHORT_SHA:0:-1}-$(date +%Y%m%d%H)"
   }
 .deploy_base:
-  image: tradeprint/maven-java17-ant-awscli
+  image: registry.gitlab.com/tradeprint/replatform/one:maven-java17-ant-awscli
   extends: .base_config
   variables:
     GIT_USER_EMAIL: "gitlab@tradeprint.co.uk"
@@ -109,7 +109,7 @@ build_product_service:
 
 # Generating Artifact as Docker Image and Pushing it to AWS ECR
 create_docker_image:
-  image: tradeprint/docker-awscli-python:latest
+  image: registry.gitlab.com/tradeprint/replatform/one:docker-awscli-python
   extends: .base_config
   stage: artifact
   services: 

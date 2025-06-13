@@ -28,6 +28,7 @@ public class ContentfulProductDraft implements ContentfulEntryDraft {
     private LocalizedValue<String> productName;
     private LocalizedValue<String> productVersion;
     private LocalizedValue<String> variantKey;
+    private LocalizedValue<String> variantId;
     private LocalizedValue<List<ContentfulContentType>> attributes;
 
     public Fields(PimProduct product) {

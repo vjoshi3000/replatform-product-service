@@ -45,7 +45,7 @@ public class SetActiveSyncService implements ProductSyncService {
   }
 
   @Override
-  public ContentfulProductEntry sync(String productId, Integer version, String tenant) {
+  public List<ContentfulProductEntry> sync(String productId, Integer version, String tenant) {
     PimProduct product = productOrchestrationService.getProduct(productId, version);
     if (!isProductSyncEligible(product)) {
       throw new BusinessException(
@@ -67,7 +67,8 @@ public class SetActiveSyncService implements ProductSyncService {
       copyMerchandisingFields(newProductEntry, oldProductEntry, tenant);
     }
 
-    return newProductEntry;
+    // return newProductEntry;
+    return null;
   }
 
   @Override

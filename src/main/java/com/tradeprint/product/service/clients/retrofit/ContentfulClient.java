@@ -149,4 +149,15 @@ public interface ContentfulClient {
   @DELETE("spaces/{spaceId}/environments/{environmentId}/entries/{entryId}")
   Call<ContentfulEntry> deleteEntry(
       @Path("entryId") String entryId, @Header("X-Tenant") String tenant);
+
+  /**
+   * Executes a parameterized query against Contentful entries to fetch Contentful Product Page
+   *
+   * @param tenant Tenant configuration identifier
+   * @param queryParams Query parameters built using {@link ContentfulQueryBuilder}
+   * @return Call wrapper with query results in ContentfulProductPageQuery format
+   */
+  @GET("spaces/{spaceId}/environments/{environmentId}/entries")
+  Call<ContentfulProductPageQuery> queryContentfulProductPage(
+      @Header("X-Tenant") String tenant, @QueryMap Map<String, Object> queryParams);
 }

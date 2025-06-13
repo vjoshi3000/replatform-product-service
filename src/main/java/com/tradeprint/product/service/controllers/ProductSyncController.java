@@ -7,6 +7,7 @@ import com.tradeprint.product.service.services.factory.ProductSyncFactory;
 import com.tradeprint.product.service.services.sync.ProductSyncService;
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -15,6 +16,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
+import java.util.List;
+import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -62,10 +65,12 @@ public class ProductSyncController {
       @Valid @PathVariable @Positive(message = "Version must be a positive integer")
           Integer version,
       @RequestParam(defaultValue = "SetActive") ProductSyncAction action) {
-    ProductSyncService syncService = productSyncFactory.getProductSyncService(action);
-    ContentfulProductEntry productEntry = syncService.sync(productId, version, tenant);
-    String newProductEntryId = productEntry.getSys().getId();
-    return ResponseEntity.ok(new ProductSyncResponse("Sync successful", true, newProductEntryId));
+    //    ProductSyncService syncService = productSyncFactory.getProductSyncService(action);
+    //    ContentfulProductEntry productEntry = syncService.sync(productId, version, tenant);
+    //    String newProductEntryId = productEntry.getSys().getId();
+    //    return ResponseEntity.ok(new ProductSyncResponse("Sync successful", true,
+    // newProductEntryId));
+    return null;
   }
 
   @Operation(
@@ -92,10 +97,18 @@ public class ProductSyncController {
   public ResponseEntity<ProductSyncResponse> syncLegacyProduct(
       @PathVariable String tenant,
       @PathVariable String productKey,
-      @RequestParam(defaultValue = "Publish") ProductSyncAction action) {
+      @Parameter(
+              schema =
+                  @Schema(
+                      allowableValues = {"Publish", "Unpublish"},
+                      defaultValue = "Publish"))
+          @RequestParam(defaultValue = "Publish")
+          ProductSyncAction action) {
     ProductSyncService productSyncService = productSyncFactory.getProductSyncService(action);
-    ContentfulProductEntry productEntry = productSyncService.sync(productKey, null, tenant);
-    String newProductEntryId = productEntry.getSys().getId();
-    return ResponseEntity.ok(new ProductSyncResponse("Sync successful", true, newProductEntryId));
+    List<ContentfulProductEntry> productEntries = productSyncService.sync(productKey, null, tenant);
+    List<String> productEntryIds =
+        productEntries.stream().map(entry -> entry.getSys().getId()).collect(Collectors.toList());
+    return ResponseEntity.ok(
+        new ProductSyncResponse("Sync successful", productEntryIds, action.toString()));
   }
 }

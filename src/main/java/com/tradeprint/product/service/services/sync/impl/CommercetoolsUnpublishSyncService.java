@@ -1,5 +1,8 @@
 package com.tradeprint.product.service.services.sync.impl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.tradeprint.product.service.enums.ProductSyncAction;
 import com.tradeprint.product.service.exceptions.BusinessException;
 import com.tradeprint.product.service.exceptions.ErrorCode;
@@ -16,10 +19,11 @@ import org.springframework.stereotype.Service;
 @AllArgsConstructor
 public class CommercetoolsUnpublishSyncService implements ProductSyncService {
   private final ContentfulService contentfulService;
+  private final ObjectMapper objectMapper;
 
   @Override
   @SneakyThrows
-  public ContentfulProductEntry sync(String productKey, Integer version, String tenant) {
+  public List<ContentfulProductEntry> sync(String productKey, Integer version, String tenant) {
     List<ContentfulProductEntry> productEntries =
         contentfulService.getAllProductsByProductKey(productKey, tenant);
 
@@ -27,11 +31,17 @@ public class CommercetoolsUnpublishSyncService implements ProductSyncService {
 
     if (productEntries == null) {
       throw new BusinessException(
-          ErrorCode.BAD_REQUEST, "Unsuccessful sync attempt: Product not eligible for CMS sync");
+          ErrorCode.BAD_REQUEST, "Unsuccessful sync attempt: Product not found in contentful");
     }
-
     if (!productEntries.isEmpty()) {
       for (ContentfulProductEntry productEntry : productEntries) {
+        // Find if product is linked to product page and delete
+        ContentfulProductPageEntry contentfulProductPageEntry =
+            contentfulService.queryProductPageWithProductId(productEntry.getId(), tenant);
+        if (contentfulProductPageEntry != null) {
+          // Delete product from product page
+          deleteProductFromProductPage(contentfulProductPageEntry, tenant);
+        }
         if (productEntry.getAttributes() != null) {
           for (ContentfulContentType attributeContent : productEntry.getAttributes()) {
             ContentfulAttributeEntry attributeEntry =
@@ -64,11 +74,33 @@ public class CommercetoolsUnpublishSyncService implements ProductSyncService {
       contentfulService.deleteEntryByEntryId(item.getSys().getId(), tenant);
     }
 
-    return productEntries.get(0);
+    return productEntries;
   }
 
   @Override
   public ProductSyncAction getAction() {
     return ProductSyncAction.Unpublish;
+  }
+
+  void deleteProductFromProductPage(
+      ContentfulProductPageEntry contentfulProductPageEntry, String tenant) {
+    // Create patch operations to remove the product from the product page
+    ArrayNode patchOps = objectMapper.createArrayNode();
+
+    // Prepare the operation to remove the product reference
+    ObjectNode removeOp = objectMapper.createObjectNode();
+    removeOp.put("op", "remove");
+    removeOp.put("path", "/fields/product/en-GB");
+    patchOps.add(removeOp);
+
+    // Apply the patch and publish the changes
+    if (!patchOps.isEmpty()) {
+      contentfulService.patchContentfulEntry(
+          contentfulProductPageEntry.getId(),
+          patchOps,
+          "productPage",
+          contentfulProductPageEntry.getVersion(),
+          tenant);
+    }
   }
 }

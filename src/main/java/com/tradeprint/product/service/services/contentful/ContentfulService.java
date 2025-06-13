@@ -63,8 +63,25 @@ public class ContentfulService {
     Response<ContentfulProduct> response =
         contentfulGraphqlClient.queryProduct(tenant, query).execute();
     responseCodeHandler.throwErrorIfResponseNotOk(
-        response, CONTENTFUL_SERVICE.serviceName, "Failed to fetch Product from Contentfull");
+        response, CONTENTFUL_SERVICE.serviceName, "Failed to fetch Product from Contentful");
     return response.body();
+  }
+
+  @SneakyThrows
+  public ContentfulProductPageEntry queryProductPageWithProductId(String productId, String tenant) {
+    Map<String, Object> queryParams =
+        new ContentfulQueryBuilder()
+            .contentType("productPage")
+            .filterByField("product.en-GB.sys.id", productId)
+            .build();
+    Response<ContentfulProductPageQuery> response =
+        contentfulClient.queryContentfulProductPage(tenant, queryParams).execute();
+    if (response.body() != null
+        && response.body().getItems() != null
+        && !response.body().getItems().isEmpty()) {
+      return response.body().getItems().get(0);
+    }
+    return null;
   }
 
   /**
@@ -89,13 +106,28 @@ public class ContentfulService {
    * @param tenant Tenant identifier for target environment
    * @return Created Contentful entry
    */
+  @Retryable(
+      retryFor = {RateLimitExceededException.class},
+      maxAttempts = 3,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
   @SneakyThrows
   public ContentfulEntry createEntry(ContentfulEntryDraft draft, String tenant) {
     Response<ContentfulEntry> response =
         contentfulClient.createEntry(tenant, draft.getEntryType(), draft).execute();
+    if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+      throw new RateLimitExceededException("Contentful Rate Limit Exceeded");
+    }
     responseCodeHandler.throwErrorIfResponseNotOk(
         response, ServiceNames.CONTENTFUL_SERVICE, "Failed to create Entry into contentful");
     return response.body();
+  }
+
+  @Recover
+  public ContentfulEntry recoverCreateEntry(RateLimitExceededException e, String tenant) {
+    log.error("Failed to create entry after retries");
+    throw new BusinessException(
+        ErrorCode.TOO_MANY_REQUESTS,
+        "Failed to create entry after retries: " + e.getMessage() + ", Tenant: " + tenant);
   }
 
   /**
@@ -116,7 +148,7 @@ public class ContentfulService {
     responseCodeHandler.throwErrorIfResponseNotOk(
         response,
         ServiceNames.CONTENTFUL_SERVICE,
-        "Failed to create Entry into contentful: Entry with ID: " + entryId + " Already exists");
+        "Failed to create Entry with ID: " + entryId + " into contentful. ");
     return response.body();
   }
 
@@ -208,10 +240,6 @@ public class ContentfulService {
         response, ServiceNames.CONTENTFUL_SERVICE, "Failed To publish Bulk entry into contentful");
   }
 
-  @Retryable(
-      retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
   @SneakyThrows
   public void bulkUnpublishEntries(List<BulkUnpublishRequest.Item> items, String tenant) {
     if (items.isEmpty()) return;
@@ -233,25 +261,13 @@ public class ContentfulService {
 
       Response<ResponseBody> response = contentfulClient.bulkUnpublish(tenant, request).execute();
 
-      if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
-        throw new RateLimitExceededException("Contentful rate limit exceeded");
-      }
+      Thread.sleep(2000);
 
       responseCodeHandler.throwErrorIfResponseNotOk(
           response,
           ServiceNames.CONTENTFUL_SERVICE,
           "Failed To unpublish Bulk entry into contentful");
     }
-  }
-
-  @Recover
-  public void bulkUnpublishEntries(
-      RuntimeException e, List<BulkUnpublishRequest.Item> items, String tenant) {
-    log.error("Failed to unpublish entries after multiple attempts: {}", e.getMessage());
-
-    throw new BusinessException(
-        ErrorCode.TOO_MANY_REQUESTS,
-        "Failed to unpublish entries after multiple attempts: " + e.getMessage());
   }
 
   /**

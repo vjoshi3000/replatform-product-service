@@ -43,12 +43,12 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
   private final ObjectMapper objectMapper;
 
   @Override
-  public ContentfulProductEntry sync(String productKey, Integer version, String tenant) {
+  public List<ContentfulProductEntry> sync(String productKey, Integer version, String tenant) {
     CommercetoolsProduct commercetoolsProduct = backboneService.getProductByKey(productKey, tenant);
 
     if (commercetoolsProduct == null) {
       throw new BusinessException(
-          ErrorCode.BAD_REQUEST, "Unsuccessful sync attempt: Product not eligible for CMS sync");
+          ErrorCode.BAD_REQUEST, "Unsuccessful sync attempt: Product not found in backbone.");
     }
 
     List<ContentfulProductEntry> productEntries = new ArrayList<>();
@@ -79,7 +79,7 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
       }
     }
 
-    return productEntries.get(0);
+    return productEntries;
   }
 
   /**
@@ -108,7 +108,8 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
                 new LocalizedValue<>(
                     commercetoolsProduct.getMasterData().getCurrent().getName().get("en")))
             .productVersion(new LocalizedValue<>(commercetoolsProduct.getVersion().toString()))
-            .variantKey(new LocalizedValue<>(variant.getSku()));
+            .variantKey(new LocalizedValue<>(variant.getSku()))
+            .variantId(new LocalizedValue<>(variant.getId().toString()));
 
     // List to store references to all attribute entries that will be linked to this product
     List<ContentfulContentType> attributeLinks = new ArrayList<>();
@@ -443,6 +444,19 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
       versionOp.put("path", "/fields/productVersion/en-GB"); // Field path to update
       versionOp.put("value", newVersion); // New value
       patchOps.add(versionOp); // Add to operations list
+    }
+
+    // 3. Check for variantId changes
+    String newVariantId =
+        String.valueOf(
+            commercetoolsProduct.getMasterData().getCurrent().getMasterVariant().getId());
+    String existingVariantId = (String) existingFields.get("variantId");
+    if (!newVariantId.equals(existingVariantId)) {
+      ObjectNode variantOp = objectMapper.createObjectNode();
+      variantOp.put("op", "replace");
+      variantOp.put("path", "/fields/variantId/en-GB");
+      variantOp.put("value", newVariantId);
+      patchOps.add(variantOp);
     }
 
     return patchOps; // Return all collected patch operations

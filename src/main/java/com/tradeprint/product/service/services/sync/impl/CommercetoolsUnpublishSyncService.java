@@ -47,18 +47,22 @@ public class CommercetoolsUnpublishSyncService implements ProductSyncService {
             ContentfulAttributeEntry attributeEntry =
                 (ContentfulAttributeEntry)
                     contentfulService.fetchEntry(attributeContent.getSys().getId(), tenant);
-            if (attributeEntry.getAttributeValues() != null) {
-              for (ContentfulContentType attributeValueContent :
-                  attributeEntry.getAttributeValues()) {
-                ContentfulAttributeValueEntry attributeValueEntry =
-                    (ContentfulAttributeValueEntry)
-                        contentfulService.fetchEntry(
-                            attributeValueContent.getSys().getId(), tenant);
-                itemsToUnpublishAndDelete.add(
-                    new BulkUnpublishRequest.Item(attributeValueEntry.getId()));
+            if (attributeEntry != null) {
+              if (attributeEntry.getAttributeValues() != null) {
+                for (ContentfulContentType attributeValueContent :
+                    attributeEntry.getAttributeValues()) {
+                  ContentfulAttributeValueEntry attributeValueEntry =
+                      (ContentfulAttributeValueEntry)
+                          contentfulService.fetchEntry(
+                              attributeValueContent.getSys().getId(), tenant);
+                  if (attributeValueEntry != null) {
+                    itemsToUnpublishAndDelete.add(
+                        new BulkUnpublishRequest.Item(attributeValueEntry.getId()));
+                  }
+                }
               }
+              itemsToUnpublishAndDelete.add(new BulkUnpublishRequest.Item(attributeEntry.getId()));
             }
-            itemsToUnpublishAndDelete.add(new BulkUnpublishRequest.Item(attributeEntry.getId()));
           }
         }
         itemsToUnpublishAndDelete.add(new BulkUnpublishRequest.Item(productEntry.getId()));
@@ -67,7 +71,7 @@ public class CommercetoolsUnpublishSyncService implements ProductSyncService {
 
     contentfulService.bulkUnpublishEntries(itemsToUnpublishAndDelete, tenant);
 
-    Thread.sleep(5000);
+    Thread.sleep(2000);
 
     // Now loop over this and delete
     for (BulkUnpublishRequest.Item item : itemsToUnpublishAndDelete) {

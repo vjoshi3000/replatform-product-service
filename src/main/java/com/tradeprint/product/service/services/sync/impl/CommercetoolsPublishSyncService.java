@@ -424,7 +424,9 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
 
     // 1. Check for product name changes
     String newName = commercetoolsProduct.getMasterData().getCurrent().getName().get("en");
-    if (!existingFields.get("productName").equals(newName)) {
+    Map<?, ?> existingNameValue = (Map<?, ?>) existingFields.get("productName");
+    String existingName = (String) existingNameValue.get("en-GB");
+    if (!existingName.equals(newName)) {
       // Create patch operation for name update
       ObjectNode op = objectMapper.createObjectNode();
       op.put("op", "replace"); // Operation type
@@ -435,7 +437,8 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
 
     // 2. Check for version changes
     String newVersion = commercetoolsProduct.getVersion().toString(); // Adjust based on actual type
-    String existingVersion = (String) existingFields.get("version");
+    Map<?, ?> existingVersionValue = (Map<?, ?>) existingFields.get("productVersion");
+    String existingVersion = (String) existingVersionValue.get("en-GB");
     if (!newVersion.equals(existingVersion)) {
 
       // Create patch operation for version update
@@ -450,7 +453,8 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
     String newVariantId =
         String.valueOf(
             commercetoolsProduct.getMasterData().getCurrent().getMasterVariant().getId());
-    String existingVariantId = (String) existingFields.get("variantId");
+    Map<?, ?> existingVariantIdValue = (Map<?, ?>) existingFields.get("variantId");
+    String existingVariantId = (String) existingVariantIdValue.get("en-GB");
     if (!newVariantId.equals(existingVariantId)) {
       ObjectNode variantOp = objectMapper.createObjectNode();
       variantOp.put("op", "replace");

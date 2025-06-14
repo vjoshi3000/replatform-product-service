@@ -167,6 +167,11 @@ public class ContentfulService {
   public ContentfulEntry fetchEntry(String entryId, String tenant) {
     Response<ContentfulEntry> response = contentfulClient.fetchEntry(entryId, tenant).execute();
 
+    if (response.code() == HttpStatus.NOT_FOUND.value()) {
+      log.warn("Entry {} not found in Contentful for tenant {}", entryId, tenant);
+      return null;
+    }
+
     if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
       throw new RateLimitExceededException("Contentful rate limit exceeded");
     }

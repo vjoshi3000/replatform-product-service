@@ -425,28 +425,31 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
     // 1. Check for product name changes
     String newName = commercetoolsProduct.getMasterData().getCurrent().getName().get("en");
     Map<?, ?> existingNameValue = (Map<?, ?>) existingFields.get("productName");
-    String existingName = (String) existingNameValue.get("en-GB");
-    if (!existingName.equals(newName)) {
-      // Create patch operation for name update
-      ObjectNode op = objectMapper.createObjectNode();
-      op.put("op", "replace"); // Operation type
-      op.put("path", "/fields/productName/en-GB"); // Field path to update
-      op.put("value", newName); // New value
-      patchOps.add(op); // Add to operations list
+    if (existingNameValue != null) {
+      String existingName = (String) existingNameValue.get("en-GB");
+      if (!existingName.equals(newName)) {
+        // Create patch operation for name update
+        ObjectNode op = objectMapper.createObjectNode();
+        op.put("op", "replace"); // Operation type
+        op.put("path", "/fields/productName/en-GB"); // Field path to update
+        op.put("value", newName); // New value
+        patchOps.add(op); // Add to operations list
+      }
     }
 
     // 2. Check for version changes
     String newVersion = commercetoolsProduct.getVersion().toString(); // Adjust based on actual type
     Map<?, ?> existingVersionValue = (Map<?, ?>) existingFields.get("productVersion");
-    String existingVersion = (String) existingVersionValue.get("en-GB");
-    if (!newVersion.equals(existingVersion)) {
-
-      // Create patch operation for version update
-      ObjectNode versionOp = objectMapper.createObjectNode();
-      versionOp.put("op", "replace"); // Operation type
-      versionOp.put("path", "/fields/productVersion/en-GB"); // Field path to update
-      versionOp.put("value", newVersion); // New value
-      patchOps.add(versionOp); // Add to operations list
+    if (existingVersionValue != null) {
+      String existingVersion = (String) existingVersionValue.get("en-GB");
+      if (!newVersion.equals(existingVersion)) {
+        // Create patch operation for version update
+        ObjectNode versionOp = objectMapper.createObjectNode();
+        versionOp.put("op", "replace"); // Operation type
+        versionOp.put("path", "/fields/productVersion/en-GB"); // Field path to update
+        versionOp.put("value", newVersion); // New value
+        patchOps.add(versionOp); // Add to operations list
+      }
     }
 
     // 3. Check for variantId changes
@@ -454,15 +457,16 @@ public class CommercetoolsPublishSyncService implements ProductSyncService {
         String.valueOf(
             commercetoolsProduct.getMasterData().getCurrent().getMasterVariant().getId());
     Map<?, ?> existingVariantIdValue = (Map<?, ?>) existingFields.get("variantId");
-    String existingVariantId = (String) existingVariantIdValue.get("en-GB");
-    if (!newVariantId.equals(existingVariantId)) {
-      ObjectNode variantOp = objectMapper.createObjectNode();
-      variantOp.put("op", "replace");
-      variantOp.put("path", "/fields/variantId/en-GB");
-      variantOp.put("value", newVariantId);
-      patchOps.add(variantOp);
+    if (existingVariantIdValue != null) {
+      String existingVariantId = (String) existingVariantIdValue.get("en-GB");
+      if (!newVariantId.equals(existingVariantId)) {
+        ObjectNode variantOp = objectMapper.createObjectNode();
+        variantOp.put("op", "replace");
+        variantOp.put("path", "/fields/variantId/en-GB");
+        variantOp.put("value", newVariantId);
+        patchOps.add(variantOp);
+      }
     }
-
     return patchOps; // Return all collected patch operations
   }
 

@@ -71,7 +71,13 @@ public class OpenApi30Config {
                                 .implicit(
                                     new OAuthFlow()
                                         .authorizationUrl("https://cimpress.auth0.com/authorize")
-                                        .scopes(new Scopes())))))
+                                        .scopes(new Scopes()))))
+                .addSecuritySchemes(
+                    "BASIC_AUTH",
+                    new SecurityScheme()
+                        .type(SecurityScheme.Type.HTTP)
+                        .scheme("basic")
+                        .description("Username and password authentication")))
         .info(
             new Info()
                 .title(apiTitle)

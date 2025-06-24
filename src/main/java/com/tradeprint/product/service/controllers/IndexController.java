@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
@@ -50,8 +51,8 @@ public class IndexController {
             description = "Server error",
             content = @Content(mediaType = "application/json"))
       })
-  // TODO: Add Authentication for this endpoint
   @PostMapping("/index")
+  @SecurityRequirement(name = "BASIC_AUTH")
   public ResponseEntity<IndexServiceResponse> addIndexToAlgolia(
       @PathVariable String tenant, @RequestBody @Valid AddIndexRequest addIndexRequest) {
 
@@ -85,8 +86,8 @@ public class IndexController {
             description = "Server error",
             content = @Content(mediaType = "application/json"))
       })
-  // TODO: Add Authentication for this endpoint
   @DeleteMapping("/index")
+  @SecurityRequirement(name = "BASIC_AUTH")
   public ResponseEntity<IndexServiceResponse> removeIndexFromAlgolia(
       @PathVariable String tenant, @RequestBody @Valid RemoveIndexRequest removeIndexRequest) {
     log.info("Removing index from Algolia for objectId: {}", removeIndexRequest.getObjectId());

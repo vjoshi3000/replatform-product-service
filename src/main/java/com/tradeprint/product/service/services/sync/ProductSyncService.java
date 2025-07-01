@@ -2,7 +2,6 @@ package com.tradeprint.product.service.services.sync;
 
 import com.tradeprint.product.service.enums.ProductSyncAction;
 import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
-import java.util.List;
 
 public interface ProductSyncService {
 
@@ -14,7 +13,7 @@ public interface ProductSyncService {
    * @param tenant The tenant identifier.
    * @return The synced ContentfulProductEntry.
    */
-  List<ContentfulProductEntry> sync(String productId, Integer version, String tenant);
+  ContentfulProductEntry sync(String productId, Integer version, String tenant);
 
   /**
    * Retrieves the specific ProductSyncAction handled by this service.

@@ -4,6 +4,8 @@ import com.tradeprint.product.service.enums.ProductSyncAction;
 import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
 import com.tradeprint.product.service.models.response.ProductSyncResponse;
 import com.tradeprint.product.service.services.factory.ProductSyncFactory;
+import com.tradeprint.product.service.services.factory.ProductSyncLegacyFactory;
+import com.tradeprint.product.service.services.sync.ProductSyncLegacyService;
 import com.tradeprint.product.service.services.sync.ProductSyncService;
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,6 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProductSyncController {
 
   private final ProductSyncFactory productSyncFactory;
+  private final ProductSyncLegacyFactory productSyncLegacyFactory;
 
   @Operation(
       summary = "Sync product version in cms (Contentful)",
@@ -65,12 +68,11 @@ public class ProductSyncController {
       @Valid @PathVariable @Positive(message = "Version must be a positive integer")
           Integer version,
       @RequestParam(defaultValue = "SetActive") ProductSyncAction action) {
-    //    ProductSyncService syncService = productSyncFactory.getProductSyncService(action);
-    //    ContentfulProductEntry productEntry = syncService.sync(productId, version, tenant);
-    //    String newProductEntryId = productEntry.getSys().getId();
-    //    return ResponseEntity.ok(new ProductSyncResponse("Sync successful", true,
-    // newProductEntryId));
-    return null;
+    ProductSyncService syncService = productSyncFactory.getProductSyncService(action);
+    ContentfulProductEntry productEntry = syncService.sync(productId, version, tenant);
+    String newProductEntryId = productEntry.getSys().getId();
+    return ResponseEntity.ok(
+        new ProductSyncResponse("Sync successful", List.of(newProductEntryId), action.toString()));
   }
 
   @Operation(
@@ -104,8 +106,10 @@ public class ProductSyncController {
                       defaultValue = "Publish"))
           @RequestParam(defaultValue = "Publish")
           ProductSyncAction action) {
-    ProductSyncService productSyncService = productSyncFactory.getProductSyncService(action);
-    List<ContentfulProductEntry> productEntries = productSyncService.sync(productKey, null, tenant);
+    ProductSyncLegacyService productSyncLegacyService =
+        productSyncLegacyFactory.getProductSyncLegacyService(action);
+    List<ContentfulProductEntry> productEntries =
+        productSyncLegacyService.sync(productKey, null, tenant);
     List<String> productEntryIds =
         productEntries.stream().map(entry -> entry.getSys().getId()).collect(Collectors.toList());
     return ResponseEntity.ok(

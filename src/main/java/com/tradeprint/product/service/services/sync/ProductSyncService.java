@@ -2,7 +2,6 @@ package com.tradeprint.product.service.services.sync;
 
 import com.tradeprint.product.service.enums.ProductSyncAction;
 import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
-import java.util.List;
 
 public interface ProductSyncService {
 

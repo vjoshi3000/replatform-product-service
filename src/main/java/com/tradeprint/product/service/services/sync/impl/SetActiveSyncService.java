@@ -67,7 +67,7 @@ public class SetActiveSyncService implements ProductSyncService {
       copyMerchandisingFields(newProductEntry, oldProductEntry, tenant);
     }
 
-     return newProductEntry;
+    return newProductEntry;
   }
 
   @Override

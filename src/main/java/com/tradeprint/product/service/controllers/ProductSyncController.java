@@ -68,10 +68,11 @@ public class ProductSyncController {
       @Valid @PathVariable @Positive(message = "Version must be a positive integer")
           Integer version,
       @RequestParam(defaultValue = "SetActive") ProductSyncAction action) {
-        ProductSyncService syncService = productSyncFactory.getProductSyncService(action);
-        ContentfulProductEntry productEntry = syncService.sync(productId, version, tenant);
-        String newProductEntryId = productEntry.getSys().getId();
-        return ResponseEntity.ok(new ProductSyncResponse("Sync successful", List.of(newProductEntryId), action.toString()));
+    ProductSyncService syncService = productSyncFactory.getProductSyncService(action);
+    ContentfulProductEntry productEntry = syncService.sync(productId, version, tenant);
+    String newProductEntryId = productEntry.getSys().getId();
+    return ResponseEntity.ok(
+        new ProductSyncResponse("Sync successful", List.of(newProductEntryId), action.toString()));
   }
 
   @Operation(
@@ -105,8 +106,10 @@ public class ProductSyncController {
                       defaultValue = "Publish"))
           @RequestParam(defaultValue = "Publish")
           ProductSyncAction action) {
-    ProductSyncLegacyService productSyncLegacyService = productSyncLegacyFactory.getProductSyncLegacyService(action);
-    List<ContentfulProductEntry> productEntries = productSyncLegacyService.sync(productKey, null, tenant);
+    ProductSyncLegacyService productSyncLegacyService =
+        productSyncLegacyFactory.getProductSyncLegacyService(action);
+    List<ContentfulProductEntry> productEntries =
+        productSyncLegacyService.sync(productKey, null, tenant);
     List<String> productEntryIds =
         productEntries.stream().map(entry -> entry.getSys().getId()).collect(Collectors.toList());
     return ResponseEntity.ok(

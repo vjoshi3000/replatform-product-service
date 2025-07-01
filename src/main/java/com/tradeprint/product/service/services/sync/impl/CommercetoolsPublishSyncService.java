@@ -19,7 +19,7 @@ import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
 import com.tradeprint.product.service.models.contentful.LocalizedValue;
 import com.tradeprint.product.service.services.BackboneService;
 import com.tradeprint.product.service.services.contentful.ContentfulService;
-import com.tradeprint.product.service.services.sync.ProductSyncService;
+import com.tradeprint.product.service.services.sync.ProductSyncLegacyService;
 import com.tradeprint.product.service.utils.contentful.ContentfulCommonMethods;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -37,7 +37,7 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @AllArgsConstructor
-public class CommercetoolsPublishSyncService implements ProductSyncService {
+public class CommercetoolsPublishSyncService implements ProductSyncLegacyService {
   private final BackboneService backboneService;
   private final ContentfulService contentfulService;
   private final ObjectMapper objectMapper;

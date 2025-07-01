@@ -8,7 +8,7 @@ import com.tradeprint.product.service.exceptions.BusinessException;
 import com.tradeprint.product.service.exceptions.ErrorCode;
 import com.tradeprint.product.service.models.contentful.*;
 import com.tradeprint.product.service.services.contentful.ContentfulService;
-import com.tradeprint.product.service.services.sync.ProductSyncService;
+import com.tradeprint.product.service.services.sync.ProductSyncLegacyService;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AllArgsConstructor;
@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @AllArgsConstructor
-public class CommercetoolsUnpublishSyncService implements ProductSyncService {
+public class CommercetoolsUnpublishSyncService implements ProductSyncLegacyService {
   private final ContentfulService contentfulService;
   private final ObjectMapper objectMapper;
 

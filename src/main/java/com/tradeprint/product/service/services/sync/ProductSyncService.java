@@ -14,7 +14,7 @@ public interface ProductSyncService {
    * @param tenant The tenant identifier.
    * @return The synced ContentfulProductEntry.
    */
-  List<ContentfulProductEntry> sync(String productId, Integer version, String tenant);
+  ContentfulProductEntry sync(String productId, Integer version, String tenant);
 
   /**
    * Retrieves the specific ProductSyncAction handled by this service.

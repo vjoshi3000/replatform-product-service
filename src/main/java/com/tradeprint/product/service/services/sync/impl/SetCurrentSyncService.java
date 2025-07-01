@@ -7,7 +7,6 @@ import com.tradeprint.product.service.enums.ProductSyncAction;
 import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
 import com.tradeprint.product.service.services.contentful.ContentfulService;
 import com.tradeprint.product.service.services.sync.ProductSyncService;
-import java.util.List;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -20,15 +19,14 @@ public class SetCurrentSyncService implements ProductSyncService {
   }
 
   @Override
-  public List<ContentfulProductEntry> sync(String productId, Integer version, String tenant) {
+  public ContentfulProductEntry sync(String productId, Integer version, String tenant) {
     ContentfulProductEntry productEntry =
         (ContentfulProductEntry)
             contentfulService.fetchEntry(
                 generateCustomProductEntryId(productId, String.valueOf(version)), tenant);
 
     patchProductCurrentVersionToTrue(productEntry, tenant);
-    // return productEntry;
-    return null;
+    return productEntry;
   }
 
   @Override

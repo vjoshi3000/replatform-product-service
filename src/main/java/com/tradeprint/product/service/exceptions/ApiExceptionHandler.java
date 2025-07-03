@@ -242,7 +242,8 @@ public class ApiExceptionHandler {
   public ResponseEntity<Object> handleApiException(
       BusinessException businessException, WebRequest request) {
     log.error("Exception caught during processing", businessException);
-    sendSlackNotificationForProductSyncIfNeeded(businessException, request);
+    sendSlackNotificationForProductSyncIfNeeded(
+        businessException, request, businessException.getDetails());
     return generateResponseEntityForApiException(businessException);
   }
 
@@ -254,9 +255,9 @@ public class ApiExceptionHandler {
    */
   @ExceptionHandler(value = {RuntimeException.class})
   public ResponseEntity<Object> handleRuntimeException(
-      RuntimeException runtimeException, WebRequest request) {
+      RuntimeException runtimeException, WebRequest request, Details details) {
     log.error("Exception caught during processing", runtimeException);
-    sendSlackNotificationForProductSyncIfNeeded(runtimeException, request);
+    sendSlackNotificationForProductSyncIfNeeded(runtimeException, request, details);
 
     if (runtimeException.getCause() instanceof BusinessException) {
       generateResponseEntityForApiException((BusinessException) runtimeException.getCause());
@@ -348,7 +349,8 @@ public class ApiExceptionHandler {
    * @param ex The exception that was thrown.
    * @param request The web request.
    */
-  private void sendSlackNotificationForProductSyncIfNeeded(Exception ex, WebRequest request) {
+  private void sendSlackNotificationForProductSyncIfNeeded(
+      Exception ex, WebRequest request, Details details) {
     if (request instanceof ServletWebRequest) {
       HttpServletRequest servletRequest = ((ServletWebRequest) request).getRequest();
       String uri = servletRequest.getRequestURI();
@@ -373,7 +375,13 @@ public class ApiExceptionHandler {
             }
             String slackMessage =
                 buildSlackMessageForProductSyncFailure(
-                    tenant, productId, productVersion, action, correlationId, ex.getMessage());
+                    tenant,
+                    productId,
+                    productVersion,
+                    action,
+                    correlationId,
+                    ex.getMessage(),
+                    details);
             slackNotificationService.sendNotification(slackMessage);
           } else {
             Map<String, String> pathVariables =
@@ -389,7 +397,13 @@ public class ApiExceptionHandler {
             }
             String slackMessage =
                 buildSlackMessageForProductSyncFailure(
-                    tenant, productKey, productVersion, action, correlationId, ex.getMessage());
+                    tenant,
+                    productKey,
+                    productVersion,
+                    action,
+                    correlationId,
+                    ex.getMessage(),
+                    details);
             slackNotificationService.sendNotification(slackMessage);
           }
 
@@ -418,7 +432,8 @@ public class ApiExceptionHandler {
       Integer productVersion,
       String action,
       String correlationId,
-      String errorMessage) {
+      String errorMessage,
+      Details details) {
     StringBuilder sb = new StringBuilder();
 
     sb.append("Prod Sync in Contentful Failed")
@@ -434,6 +449,9 @@ public class ApiExceptionHandler {
         .append("\n")
         .append("Error Message: ")
         .append(errorMessage)
+        .append("\n")
+        .append("Errors :")
+        .append(details.getErrors())
         .append("\n");
 
     return sb.toString();

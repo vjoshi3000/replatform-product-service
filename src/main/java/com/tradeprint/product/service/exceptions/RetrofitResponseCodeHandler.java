@@ -55,8 +55,13 @@ public class RetrofitResponseCodeHandler {
               }
             }
           }
-        } else if (errorObj.has("detail")) {
-          errorMessages.add(errorObj.getString("detail"));
+        } else if (errorObj.has("details")) {
+          JSONObject errorDetails = (JSONObject) errorObj.get("details");
+          JSONArray errors = errorDetails.getJSONArray("errors");
+          for (int i = 0; i < errors.length(); i++) {
+            JSONObject error = (JSONObject) errors.get(i);
+            errorMessages.add(error.getString("details"));
+          }
         } else if (errorObj.has("message")) {
           errorMessages.add(errorObj.getString("message"));
         }

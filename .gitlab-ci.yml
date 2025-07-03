@@ -79,13 +79,47 @@ image: registry.gitlab.com/tradeprint/replatform/one:java17-gradle8-awscli
         fi
         sleep 5
       done
+.rollback_base_product:
+  extends: .deploy_base
+  script:
+    - DOCKERTAG=${DOCKERTAG:-$(cat dockertag.txt)}
+    - aws eks --region $AWS_REGION update-kubeconfig --name $EKS_CLUSTER
+    - argocd login $ARGOCD_SERVER --username admin --password $ARGOCD_PASS --insecure
+    - git clone -b $GIT_BRANCH https://gitlab3000:$CD_GITLAB_TOKEN@gitlab.com/Tradeprint/replatform/infrastructure/argocd-pipelines.git
+    - cd argocd-pipelines/replatform-backend-$APP_ENV-product-service
+    - argocd app get replatform-backend-$APP_ENV-product-service
+
+    # Implement blue-green deployment
+    - |
+      current_dep=$(kubectl describe service $SERVICE_NAME -n backend | grep "Selector:" | awk '{print $2}' | cut -d'=' -f2 | cut -d'-' -f1)
+      echo "current deployment = ${current_dep}"
+      inactive_dep=$([ "$current_dep" == "blue" ] && echo "green" || echo "blue")
+      
+      # Sync and scale
+      argocd app sync replatform-backend-$APP_ENV-product-service
+      kubectl -n backend scale deployment.apps/${inactive_dep}-$ENV-backend-product-deployment --replicas=1
+      
+      # Wait for healthy status and switch traffic
+      while true; do
+        if [[ $(argocd app get replatform-backend-$APP_ENV-product-service | awk '/Health Status:/ {print $3}') == "Healthy" ]]; then
+          sleep 10
+          sed -i "s/${current_dep}/${inactive_dep}/" service.yaml hpa_backend.yaml
+          git add . && git commit -m "Updated service to ${inactive_dep}" && git push origin $GIT_BRANCH -o ci.skip
+          argocd app sync replatform-backend-$APP_ENV-product-service
+          kubectl -n backend scale deployment.apps/${current_dep}-$ENV-backend-product-deployment --replicas=0
+          break
+        fi
+        sleep 5
+      done
 stages:
   - release
   - build
   - artifact
-  - qadeploy
-  - stagedeploy
-  - proddeploy
+  - qa-deploy
+  - stage-deploy
+  - stage-rollback
+  - prod-deploy
+  - prod-rollback
 
 release-branch:
   stage: release
@@ -142,10 +176,10 @@ create_docker_image:
 
 # Deploy QA Environment
 qa_deploy_product:
-  stage: qadeploy
+  stage: qa-deploy
   extends: .deploy_base_product
-  dependencies:
-    - create_docker_image
+  needs:
+    - job: create_docker_image
   variables:
     EKS_CLUSTER: replatform-qa
     ARGOCD_SERVER: argocd.qa-replatform.tradeprint.co.uk
@@ -159,13 +193,38 @@ qa_deploy_product:
         when: manual
       - if: '$DOCKERTAG && $CI_COMMIT_REF_NAME == "main"'
         when: always
+      - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME =~ /^feature/'
+        when: manual
 
 # Deploy Stage Environment
 stage_deploy_product:
-  stage: stagedeploy
+  stage: stage-deploy
   extends: .deploy_base_product
-  dependencies:
-    - create_docker_image
+  needs:
+    - job: create_docker_image
+    - job: qa_deploy_product
+  variables:
+    EKS_CLUSTER: replatform-stage
+    ARGOCD_SERVER: argocd.stage-replatform.tradeprint.co.uk
+    GIT_BRANCH: stage
+    APP_ENV: stage
+    SERVICE_NAME: stage-backend-product-service
+    ENV: stage
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == "main"'
+      when: manual
+    - if: '$DOCKERTAG && $CI_COMMIT_REF_NAME == "main"'
+      when: manual
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME =~ /^hotfix/'
+      when: manual
+
+# Rollback Stage Environment
+stage_rollback_product:
+  stage: stage-rollback
+  extends: .deploy_base_product
+  needs:
+    - job: stage_deploy_product
   variables:
     EKS_CLUSTER: replatform-stage
     ARGOCD_SERVER: argocd.stage-replatform.tradeprint.co.uk
@@ -184,10 +243,33 @@ stage_deploy_product:
 
 # Deploy Prod Environment
 prod_deploy_product:
-  stage: proddeploy
+  stage: prod-deploy
   extends: .deploy_base_product
-  dependencies:
-    - create_docker_image
+  needs:
+    - job: create_docker_image
+    - job: stage_deploy_product
+  variables:
+    EKS_CLUSTER: replatform-prod
+    ARGOCD_SERVER: argocd.replatform.tradeprint.co.uk
+    GIT_BRANCH: main
+    APP_ENV: prod
+    SERVICE_NAME: prod-backend-product-service
+    ENV: prod
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == "main"'
+      when: manual
+    - if: '$DOCKERTAG && $CI_COMMIT_REF_NAME == "main"'
+      when: manual
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME =~ /^hotfix/'
+      when: manual
+
+# Rollback Prod Environment
+prod_rollback_product:
+  stage: prod-rollback
+  extends: .deploy_base_product
+  needs:
+    - job: prod_deploy_product
   variables:
     EKS_CLUSTER: replatform-prod
     ARGOCD_SERVER: argocd.replatform.tradeprint.co.uk

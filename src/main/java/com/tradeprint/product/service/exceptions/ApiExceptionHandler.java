@@ -255,9 +255,9 @@ public class ApiExceptionHandler {
    */
   @ExceptionHandler(value = {RuntimeException.class})
   public ResponseEntity<Object> handleRuntimeException(
-      RuntimeException runtimeException, WebRequest request, Details details) {
+      RuntimeException runtimeException, WebRequest request) {
     log.error("Exception caught during processing", runtimeException);
-    sendSlackNotificationForProductSyncIfNeeded(runtimeException, request, details);
+    sendSlackNotificationForProductSyncIfNeeded(runtimeException, request, null);
 
     if (runtimeException.getCause() instanceof BusinessException) {
       generateResponseEntityForApiException((BusinessException) runtimeException.getCause());

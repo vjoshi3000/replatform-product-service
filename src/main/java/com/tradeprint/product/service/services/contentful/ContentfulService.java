@@ -123,11 +123,26 @@ public class ContentfulService {
   }
 
   @Recover
-  public ContentfulEntry recoverCreateEntry(RateLimitExceededException e, String tenant) {
-    log.error("Failed to create entry after retries");
-    throw new BusinessException(
-        ErrorCode.TOO_MANY_REQUESTS,
-        "Failed to create entry after retries: " + e.getMessage() + ", Tenant: " + tenant);
+  public ContentfulEntry recoverCreateEntry(
+      Exception e, ContentfulEntryDraft draft, String tenant) {
+    if (e instanceof RateLimitExceededException) {
+      log.error("Failed to create entry after retries");
+      throw new BusinessException(
+          ErrorCode.TOO_MANY_REQUESTS,
+          "Failed to create entry after retries: " + e.getMessage() + ", Tenant: " + tenant);
+
+    } else if (e instanceof BusinessException) {
+      throw (BusinessException) e;
+    } else {
+      log.error(
+          "Unexpected error creating entry for contentful draft - Tenant: {}, Draft: {}, Error: {}",
+          tenant,
+          draft,
+          e.getMessage(),
+          e);
+      throw new BusinessException(
+          ErrorCode.SERVER_ERROR, "Unexpected error during contentful entry creation");
+    }
   }
 
   /**
@@ -184,22 +199,36 @@ public class ContentfulService {
   }
 
   @Recover
-  public ContentfulEntry recoverFetchEntry(
-      RateLimitExceededException e, String entryId, String tenant) {
-    log.error(
-        "Failed to fetch entry after retries. Entry ID: {}, Tenant: {}, Error: {}",
-        entryId,
-        tenant,
-        e.getMessage(),
-        e);
-    throw new BusinessException(
-        ErrorCode.TOO_MANY_REQUESTS,
-        "Failed to fetch entry after retries: "
-            + e.getMessage()
-            + " Entry Id: "
-            + entryId
-            + ", Tenant: "
-            + tenant);
+  public ContentfulEntry recoverFetchEntry(Exception e, String entryId, String tenant) {
+
+    if (e instanceof RateLimitExceededException) {
+      log.error(
+          "Failed to fetch entry after retries. Entry ID: {}, Tenant: {}, Error: {}",
+          entryId,
+          tenant,
+          e.getMessage(),
+          e);
+      throw new BusinessException(
+          ErrorCode.TOO_MANY_REQUESTS,
+          "Failed to fetch entry after retries: "
+              + e.getMessage()
+              + " Entry Id: "
+              + entryId
+              + ", Tenant: "
+              + tenant);
+
+    } else if (e instanceof BusinessException) {
+      throw (BusinessException) e;
+    } else {
+      log.error(
+          "Unexpected error fetching entry - Entry ID: {}, Tenant: {}, Error: {}",
+          entryId,
+          tenant,
+          e.getMessage(),
+          e);
+      throw new BusinessException(
+          ErrorCode.SERVER_ERROR, "Unexpected error fetching entry: " + entryId);
+    }
   }
 
   /**
@@ -423,18 +452,31 @@ public class ContentfulService {
   }
 
   @Recover
-  public void recoverDeleteEntryByEntryId(
-      RateLimitExceededException e, String entryId, String tenant) {
-    log.error(
-        "Failed to delete entry after retries. Entry ID: {}, Tenant: {}, Error: {}",
-        entryId,
-        tenant,
-        e.getMessage(),
-        e);
+  public void recoverDeleteEntryByEntryId(Exception e, String entryId, String tenant) {
 
-    throw new BusinessException(
-        ErrorCode.TOO_MANY_REQUESTS,
-        "Failed to delete entry after retries. Entry ID: " + entryId + ", Tenant: " + tenant);
+    if (e instanceof RateLimitExceededException) {
+      log.error(
+          "Failed to delete entry after retries. Entry ID: {}, Tenant: {}, Error: {}",
+          entryId,
+          tenant,
+          e.getMessage(),
+          e);
+
+      throw new BusinessException(
+          ErrorCode.TOO_MANY_REQUESTS,
+          "Failed to delete entry after retries. Entry ID: " + entryId + ", Tenant: " + tenant);
+    } else if (e instanceof BusinessException) {
+      throw (BusinessException) e;
+    } else {
+      log.error(
+          "Unexpected error deleting entry - Entry ID: {}, Tenant: {}, Error: {}",
+          entryId,
+          tenant,
+          e.getMessage(),
+          e); // Full stack trace
+      throw new BusinessException(
+          ErrorCode.SERVER_ERROR, "Unexpected error deleting entry: " + entryId);
+    }
   }
 
   private String buildProductPageQuery(String entryId) {

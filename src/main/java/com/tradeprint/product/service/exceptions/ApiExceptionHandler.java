@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import com.tradeprint.product.service.services.SlackNotificationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -349,6 +350,10 @@ public class ApiExceptionHandler {
    * @param request The web request.
    */
   private void sendSlackNotificationForProductSyncIfNeeded(Exception ex, WebRequest request) {
+    BusinessException bx = null;
+    if (ex instanceof BusinessException) {
+      bx = (BusinessException) ex;
+    }
     if (request instanceof ServletWebRequest) {
       HttpServletRequest servletRequest = ((ServletWebRequest) request).getRequest();
       String uri = servletRequest.getRequestURI();
@@ -373,7 +378,16 @@ public class ApiExceptionHandler {
             }
             String slackMessage =
                 buildSlackMessageForProductSyncFailure(
-                    tenant, productId, productVersion, action, correlationId, ex.getMessage());
+                    tenant,
+                    productId,
+                    productVersion,
+                    action,
+                    correlationId,
+                    ex.getMessage(),
+                    bx != null
+                        ? bx.getDetails()
+                        : new Details(
+                            "", new ArrayList<>())); // sending empty object if not of business
             slackNotificationService.sendNotification(slackMessage);
           } else {
             Map<String, String> pathVariables =
@@ -389,7 +403,16 @@ public class ApiExceptionHandler {
             }
             String slackMessage =
                 buildSlackMessageForProductSyncFailure(
-                    tenant, productKey, productVersion, action, correlationId, ex.getMessage());
+                    tenant,
+                    productKey,
+                    productVersion,
+                    action,
+                    correlationId,
+                    ex.getMessage(),
+                    bx != null
+                        ? bx.getDetails()
+                        : new Details(
+                            "", new ArrayList<>())); // sending empty object if not of business
             slackNotificationService.sendNotification(slackMessage);
           }
 
@@ -418,7 +441,8 @@ public class ApiExceptionHandler {
       Integer productVersion,
       String action,
       String correlationId,
-      String errorMessage) {
+      String errorMessage,
+      Details details) {
     StringBuilder sb = new StringBuilder();
 
     sb.append("Prod Sync in Contentful Failed")
@@ -434,6 +458,9 @@ public class ApiExceptionHandler {
         .append("\n")
         .append("Error Message: ")
         .append(errorMessage)
+        .append("\n")
+        .append("Errors :")
+        .append(details.getErrors())
         .append("\n");
 
     return sb.toString();

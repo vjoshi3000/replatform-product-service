@@ -62,6 +62,8 @@ public class RetrofitResponseCodeHandler {
             JSONObject error = (JSONObject) errors.get(i);
             errorMessages.add(error.getString("details"));
           }
+        } else if (errorObj.has("detail")) {
+          errorMessages.add(errorObj.getString("details"));
         } else if (errorObj.has("message")) {
           errorMessages.add(errorObj.getString("message"));
         }

@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import com.tradeprint.product.service.services.SlackNotificationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -242,8 +243,7 @@ public class ApiExceptionHandler {
   public ResponseEntity<Object> handleApiException(
       BusinessException businessException, WebRequest request) {
     log.error("Exception caught during processing", businessException);
-    sendSlackNotificationForProductSyncIfNeeded(
-        businessException, request, businessException.getDetails());
+    sendSlackNotificationForProductSyncIfNeeded(businessException, request);
     return generateResponseEntityForApiException(businessException);
   }
 
@@ -257,7 +257,7 @@ public class ApiExceptionHandler {
   public ResponseEntity<Object> handleRuntimeException(
       RuntimeException runtimeException, WebRequest request) {
     log.error("Exception caught during processing", runtimeException);
-    sendSlackNotificationForProductSyncIfNeeded(runtimeException, request, null);
+    sendSlackNotificationForProductSyncIfNeeded(runtimeException, request);
 
     if (runtimeException.getCause() instanceof BusinessException) {
       generateResponseEntityForApiException((BusinessException) runtimeException.getCause());
@@ -349,8 +349,11 @@ public class ApiExceptionHandler {
    * @param ex The exception that was thrown.
    * @param request The web request.
    */
-  private void sendSlackNotificationForProductSyncIfNeeded(
-      Exception ex, WebRequest request, Details details) {
+  private void sendSlackNotificationForProductSyncIfNeeded(Exception ex, WebRequest request) {
+    BusinessException bx = null;
+    if (ex instanceof BusinessException) {
+      bx = (BusinessException) ex;
+    }
     if (request instanceof ServletWebRequest) {
       HttpServletRequest servletRequest = ((ServletWebRequest) request).getRequest();
       String uri = servletRequest.getRequestURI();
@@ -381,7 +384,10 @@ public class ApiExceptionHandler {
                     action,
                     correlationId,
                     ex.getMessage(),
-                    details);
+                    bx != null
+                        ? bx.getDetails()
+                        : new Details(
+                            "", new ArrayList<>())); // sending empty object if not of business
             slackNotificationService.sendNotification(slackMessage);
           } else {
             Map<String, String> pathVariables =
@@ -403,7 +409,10 @@ public class ApiExceptionHandler {
                     action,
                     correlationId,
                     ex.getMessage(),
-                    details);
+                    bx != null
+                        ? bx.getDetails()
+                        : new Details(
+                            "", new ArrayList<>())); // sending empty object if not of business
             slackNotificationService.sendNotification(slackMessage);
           }
 

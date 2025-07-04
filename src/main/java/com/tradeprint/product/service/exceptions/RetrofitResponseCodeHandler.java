@@ -63,7 +63,7 @@ public class RetrofitResponseCodeHandler {
             errorMessages.add(error.getString("details"));
           }
         } else if (errorObj.has("detail")) {
-          errorMessages.add(errorObj.getString("details"));
+          errorMessages.add(errorObj.getString("detail"));
         } else if (errorObj.has("message")) {
           errorMessages.add(errorObj.getString("message"));
         }

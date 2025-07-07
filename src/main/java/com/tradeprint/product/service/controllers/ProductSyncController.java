@@ -108,8 +108,7 @@ public class ProductSyncController {
           ProductSyncAction action) {
     ProductSyncLegacyService productSyncLegacyService =
         productSyncLegacyFactory.getProductSyncLegacyService(action);
-    List<ContentfulProductEntry> productEntries =
-        productSyncLegacyService.sync(productKey, null, tenant);
+    List<ContentfulProductEntry> productEntries = productSyncLegacyService.sync(productKey, tenant);
     List<String> productEntryIds =
         productEntries.stream().map(entry -> entry.getSys().getId()).collect(Collectors.toList());
     return ResponseEntity.ok(

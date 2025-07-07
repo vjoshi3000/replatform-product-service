@@ -43,7 +43,7 @@ public class CommercetoolsPublishSyncService implements ProductSyncLegacyService
   private final ObjectMapper objectMapper;
 
   @Override
-  public List<ContentfulProductEntry> sync(String productKey, Integer version, String tenant) {
+  public List<ContentfulProductEntry> sync(String productKey, String tenant) {
     CommercetoolsProduct commercetoolsProduct = backboneService.getProductByKey(productKey, tenant);
 
     if (commercetoolsProduct == null) {
@@ -107,7 +107,9 @@ public class CommercetoolsPublishSyncService implements ProductSyncLegacyService
             .productName(
                 new LocalizedValue<>(
                     commercetoolsProduct.getMasterData().getCurrent().getName().get("en")))
-            .productVersion(new LocalizedValue<>(commercetoolsProduct.getVersion().toString()))
+            .productVersion(
+                new LocalizedValue<>(
+                    backboneService.getProductVersion(commercetoolsProduct.getKey(), tenant)))
             .variantKey(new LocalizedValue<>(variant.getSku()))
             .variantId(new LocalizedValue<>(variant.getId().toString()));
 
@@ -174,7 +176,8 @@ public class CommercetoolsPublishSyncService implements ProductSyncLegacyService
     List<ContentfulContentType> attributeLinks = new ArrayList<>();
 
     // 2. Check for product-level updates (name, version etc.)
-    ArrayNode productPatchOps = checkProductLevelUpdates(existingProduct, commercetoolsProduct);
+    ArrayNode productPatchOps =
+        checkProductLevelUpdates(existingProduct, commercetoolsProduct, tenant);
 
     if (!productPatchOps.isEmpty()) {
       contentfulService.patchAndPublishContentfulEntry(existingProduct, productPatchOps, tenant);
@@ -414,7 +417,9 @@ public class CommercetoolsPublishSyncService implements ProductSyncLegacyService
    *     needed)
    */
   private ArrayNode checkProductLevelUpdates(
-      ContentfulProductEntry existingProduct, CommercetoolsProduct commercetoolsProduct) {
+      ContentfulProductEntry existingProduct,
+      CommercetoolsProduct commercetoolsProduct,
+      String tenant) {
 
     // Initialize array to hold all patch operations
     ArrayNode patchOps = objectMapper.createArrayNode();
@@ -438,7 +443,9 @@ public class CommercetoolsPublishSyncService implements ProductSyncLegacyService
     }
 
     // 2. Check for version changes
-    String newVersion = commercetoolsProduct.getVersion().toString(); // Adjust based on actual type
+    String newVersion =
+        backboneService.getProductVersion(
+            commercetoolsProduct.getKey(), tenant); // Adjust based on actual type
     Map<?, ?> existingVersionValue = (Map<?, ?>) existingFields.get("productVersion");
     if (existingVersionValue != null) {
       String existingVersion = (String) existingVersionValue.get("en-GB");

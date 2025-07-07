@@ -23,7 +23,7 @@ public class CommercetoolsUnpublishSyncService implements ProductSyncLegacyServi
 
   @Override
   @SneakyThrows
-  public List<ContentfulProductEntry> sync(String productKey, Integer version, String tenant) {
+  public List<ContentfulProductEntry> sync(String productKey, String tenant) {
     List<ContentfulProductEntry> productEntries =
         contentfulService.getAllProductsByProductKey(productKey, tenant);
 

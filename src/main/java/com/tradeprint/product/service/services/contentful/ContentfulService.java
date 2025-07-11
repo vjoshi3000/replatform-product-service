@@ -301,7 +301,6 @@ public class ContentfulService {
    * the provided JSON Patch operations, and then publishes the entry using the incremented version
    * number.
    *
-   *
    * @param entry the Contentful entry to be patched and published
    * @param patchOps a {@link com.fasterxml.jackson.databind.node.ArrayNode} representing JSON Patch
    *     operations
@@ -1223,7 +1222,8 @@ public class ContentfulService {
       throw new RateLimitExceededException("Contentful rate limit exceeded");
     }
 
-    responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", "Failed to unpublish and delete entry by EntryId: " + entryId);
+    responseCodeHandler.throwErrorIfResponseNotOk(
+        response, "Contentful", "Failed to unpublish and delete entry by EntryId: " + entryId);
   }
 
   /**
@@ -1303,7 +1303,8 @@ public class ContentfulService {
       throw new RateLimitExceededException("Contentful rate limit exceeded");
     }
 
-    responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", "Failed to delete entry by EntryId: " + entryId);
+    responseCodeHandler.throwErrorIfResponseNotOk(
+        response, "Contentful", "Failed to delete entry by EntryId: " + entryId);
   }
 
   /**

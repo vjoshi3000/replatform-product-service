@@ -80,6 +80,9 @@ public class ContentfulService {
 
     String query = buildProductPageQuery(entryId);
     Response<ResponseBody> response = contentfulGraphqlClient.fetchEntry(tenant, query).execute();
+    if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+      throw new RateLimitExceededException("Contentful rate limit exceeded");
+    }
     responseCodeHandler.throwErrorIfResponseNotOk(
         response, CONTENTFUL_SERVICE.serviceName, "Failed to query Entry from Contentful.");
     String jsonString = response.body().string();
@@ -150,6 +153,9 @@ public class ContentfulService {
     String query = buildProductQuery(entryId);
     Response<ContentfulProduct> response =
         contentfulGraphqlClient.queryProduct(tenant, query).execute();
+    if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+      throw new RateLimitExceededException("Contentful rate limit exceeded");
+    }
     responseCodeHandler.throwErrorIfResponseNotOk(
         response, CONTENTFUL_SERVICE.serviceName, "Failed to fetch Product from Contentful.");
     return response.body();
@@ -230,6 +236,9 @@ public class ContentfulService {
             .build();
     Response<ContentfulProductPageQuery> response =
         contentfulClient.queryContentfulProductPage(tenant, queryParams).execute();
+    if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+      throw new RateLimitExceededException("Contentful rate limit exceeded");
+    }
     if (response.body() != null
         && response.body().getItems() != null
         && !response.body().getItems().isEmpty()) {
@@ -292,80 +301,17 @@ public class ContentfulService {
    * the provided JSON Patch operations, and then publishes the entry using the incremented version
    * number.
    *
-   * <p>If all retries fail, the {@link #recoverPatchAndPublishContentfulEntry(Exception,
-   * ContentfulEntry, ArrayNode, String)} method is invoked.
    *
    * @param entry the Contentful entry to be patched and published
    * @param patchOps a {@link com.fasterxml.jackson.databind.node.ArrayNode} representing JSON Patch
    *     operations
    * @param tenant the tenant in which the entry resides
-   * @throws RateLimitExceededException if rate limits are exceeded beyond retries
-   * @throws BusinessException if any business or server error occurs during the operation
    */
-  @Retryable(
-      retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
-  @SneakyThrows
   public void patchAndPublishContentfulEntry(
       ContentfulEntry entry, ArrayNode patchOps, String tenant) {
     int currentVersion = entry.getVersion();
     patchContentfulEntry(entry.getId(), patchOps, entry.getContentTypeId(), currentVersion, tenant);
     publishEntry(entry.getId(), currentVersion + 1, tenant);
-  }
-
-  /**
-   * Recovery method for {@link #patchAndPublishContentfulEntry(ContentfulEntry, ArrayNode, String)}
-   * invoked when all retry attempts fail.
-   *
-   * <p>This method handles {@link RateLimitExceededException} by logging the error and throwing a
-   * {@link BusinessException} with a "too many requests" error code. All other exceptions are also
-   * wrapped and rethrown as {@link BusinessException}.
-   *
-   * @param e the exception that caused the retry to fail
-   * @param entry the Contentful entry being patched and published
-   * @param patchOps the JSON Patch operations that were applied
-   * @param tenant the tenant context in which the operation occurred
-   * @return never returns normally — always throws a {@link BusinessException}
-   * @throws BusinessException indicating the root cause of failure
-   */
-  @Recover
-  public ContentfulEntry recoverPatchAndPublishContentfulEntry(
-      Exception e, ContentfulEntry entry, ArrayNode patchOps, String tenant) {
-    if (e instanceof RateLimitExceededException) {
-      log.error("Failed to patch and publish contentful entry");
-      throw new BusinessException(
-          ErrorCode.TOO_MANY_REQUESTS,
-          "Failed to patch and publish contentful entry after retries: "
-              + e.getMessage()
-              + " ContentfulEntry: "
-              + entry
-              + " PatchOps: "
-              + patchOps
-              + ", Tenant: "
-              + tenant);
-
-    } else if (e instanceof BusinessException) {
-      throw (BusinessException) e;
-    } else {
-      log.error(
-          "Unexpected error while patching and publishing contentful entry - Tenant: {}, ContentfulEntry: {}, PatchOps: {}, Error: {}",
-          tenant,
-          entry,
-          patchOps,
-          e.getMessage(),
-          e);
-      throw new BusinessException(
-          ErrorCode.SERVER_ERROR,
-          "Unexpected error while patching and publishing contentful entry: "
-              + e.getMessage()
-              + " ContentfulEntry: "
-              + entry
-              + " PatchOps: "
-              + patchOps
-              + ", Tenant: "
-              + tenant);
-    }
   }
 
   /**
@@ -476,6 +422,9 @@ public class ContentfulService {
         contentfulClient
             .createEntryWithCustomEntryId(entryId, tenant, draft.getEntryType(), draft)
             .execute();
+    if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+      throw new RateLimitExceededException("Contentful rate limit exceeded");
+    }
     responseCodeHandler.throwErrorIfResponseNotOk(
         response,
         ServiceNames.CONTENTFUL_SERVICE,
@@ -651,6 +600,10 @@ public class ContentfulService {
       Response<ResponseBody> response =
           contentfulClient.publishEntry(entryId, tenant, version).execute();
 
+      if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+        throw new RateLimitExceededException("Contentful rate limit exceeded");
+      }
+
       if (response.isSuccessful()) {
         return;
       }
@@ -747,6 +700,9 @@ public class ContentfulService {
     request.setEntities(entities);
 
     Response<ResponseBody> response = contentfulClient.bulkPublish(tenant, request).execute();
+    if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+      throw new RateLimitExceededException("Contentful rate limit exceeded");
+    }
     responseCodeHandler.throwErrorIfResponseNotOk(
         response, ServiceNames.CONTENTFUL_SERVICE, "Failed To publish Bulk entry into contentful.");
   }
@@ -874,6 +830,10 @@ public class ContentfulService {
       Response<ResponseBody> response =
           contentfulClient.patchEntry(entryId, tenant, contentType, version, patchBody).execute();
 
+      if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+        throw new RateLimitExceededException("Contentful rate limit exceeded");
+      }
+
       if (response.isSuccessful()) {
         return;
       }
@@ -988,6 +948,11 @@ public class ContentfulService {
 
     Response<ContentfulProductQuery> response =
         contentfulClient.queryContentful(tenant, queryParams).execute();
+
+    if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+      throw new RateLimitExceededException("Contentful rate limit exceeded");
+    }
+
     responseCodeHandler.throwErrorIfResponseNotOk(
         response, "Contentful", "Failed to get product by productKey: " + productKey);
     ContentfulProductQuery responseBody = response.body();
@@ -1076,6 +1041,11 @@ public class ContentfulService {
 
     Response<ContentfulProductQuery> response =
         contentfulClient.queryContentful(tenant, queryParams).execute();
+
+    if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+      throw new RateLimitExceededException("Contentful rate limit exceeded");
+    }
+
     responseCodeHandler.throwErrorIfResponseNotOk(
         response, "Contentful", "Failed to get all products of ProductKey: " + productKey);
     ContentfulProductQuery responseBody = response.body();
@@ -1163,6 +1133,11 @@ public class ContentfulService {
 
     Response<ContentfulProductQuery> response =
         contentfulClient.queryContentful(tenant, queryParams).execute();
+
+    if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+      throw new RateLimitExceededException("Contentful rate limit exceeded");
+    }
+
     responseCodeHandler.throwErrorIfResponseNotOk(
         response, "Contentful", "Failed to get product by VariantKey: " + variantKey);
     ContentfulProductQuery responseBody = response.body();
@@ -1243,7 +1218,12 @@ public class ContentfulService {
     contentfulClient.unpublishEntry(entryId, tenant, version).execute();
 
     Response<ContentfulEntry> response = contentfulClient.deleteEntry(entryId, tenant).execute();
-    responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", null);
+
+    if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+      throw new RateLimitExceededException("Contentful rate limit exceeded");
+    }
+
+    responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", "Failed to unpublish and delete entry by EntryId: " + entryId);
   }
 
   /**
@@ -1323,7 +1303,7 @@ public class ContentfulService {
       throw new RateLimitExceededException("Contentful rate limit exceeded");
     }
 
-    responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", null);
+    responseCodeHandler.throwErrorIfResponseNotOk(response, "Contentful", "Failed to delete entry by EntryId: " + entryId);
   }
 
   /**

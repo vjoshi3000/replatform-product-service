@@ -40,10 +40,10 @@ import retrofit2.Response;
  * retry logic for {@link RateLimitExceededException} with the following characteristics:
  *
  * <ul>
- *   <li>Maximum 3 retry attempts
+ *   <li>Maximum 5 retry attempts
  *   <li>Exponential backoff starting at 1 second
  *   <li>Backoff multiplier of 2 (doubles each retry)
- *   <li>Maximum backoff delay of 10 seconds
+ *   <li>Maximum backoff delay of 16 seconds
  * </ul>
  *
  * <p>Methods that has retry logic has a corresponding recovery method (annotated with
@@ -73,8 +73,8 @@ public class ContentfulService {
    */
   @Retryable(
       retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
+      maxAttempts = 5,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 16000))
   @SneakyThrows
   public JSONObject queryEntry(String entryId, String tenant) {
 
@@ -145,8 +145,8 @@ public class ContentfulService {
    */
   @Retryable(
       retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
+      maxAttempts = 5,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 16000))
   @SneakyThrows
   public ContentfulProduct queryProduct(String entryId, String tenant) {
 
@@ -226,8 +226,8 @@ public class ContentfulService {
    */
   @Retryable(
       retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
+      maxAttempts = 5,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 16000))
   @SneakyThrows
   public ContentfulProductPageEntry queryProductPageWithProductId(String productId, String tenant) {
     Map<String, Object> queryParams =
@@ -321,7 +321,7 @@ public class ContentfulService {
    * <p>This method sends a request to the Contentful API to create an entry of the specified type
    * using the values from {@link ContentfulEntryDraft}. If a {@link RateLimitExceededException} is
    * thrown during the request or the server responds with HTTP 429 (Too Many Requests), the method
-   * is retried up to 3 times with exponential backoff (1s → 2s → 4s, max 10s).
+   * is retried up to 5 times with exponential backoff (1s → 2s → 4s, max 16s).
    *
    * @param draft the {@link ContentfulEntryDraft} object containing entry type and fields
    * @param tenant the tenant under which the entry should be created
@@ -331,8 +331,8 @@ public class ContentfulService {
    */
   @Retryable(
       retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
+      maxAttempts = 5,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 16000))
   @SneakyThrows
   public ContentfulEntry createEntry(ContentfulEntryDraft draft, String tenant) {
     Response<ContentfulEntry> response =
@@ -415,8 +415,8 @@ public class ContentfulService {
    */
   @Retryable(
       retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
+      maxAttempts = 5,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 16000))
   @SneakyThrows
   public ContentfulEntry createEntryWithCustomEntryId(
       String entryId, ContentfulEntryDraft draft, String tenant) {
@@ -501,8 +501,8 @@ public class ContentfulService {
    */
   @Retryable(
       retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
+      maxAttempts = 5,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 16000))
   @SneakyThrows
   public ContentfulEntry fetchEntry(String entryId, String tenant) {
     Response<ContentfulEntry> response = contentfulClient.fetchEntry(entryId, tenant).execute();
@@ -576,103 +576,61 @@ public class ContentfulService {
   }
 
   /**
-   * Publishes a Contentful entry by its ID and version for the specified tenant.
+   * Publishes a Contentful entry using its entry ID and version, with built-in retry mechanisms for
+   * handling version conflicts and rate limit exceptions.
    *
-   * <p>This method attempts to publish an entry to Contentful with up to 3 internal attempts in
-   * case of version mismatch errors (HTTP 409). On each 409 conflict, the version is incremented,
-   * assuming the conflict is due to an outdated version. If the request is successful, the method
-   * returns.
+   * <p>This method performs the following retry strategies:
    *
-   * <p>Once retries are exhausted, {@link #recoverPublishEntry(Exception, String, Integer, String)}
-   * is invoked.
+   * <ul>
+   *   <li>Retries up to 3 times if a {@code 409 Conflict} response is received due to a version
+   *       mismatch. In each retry, the version is incremented by 1.
+   *   <li>Retries up to 5 times if a {@code 429 Too Many Requests} response is received (rate
+   *       limiting), with exponential backoff starting at 1 second (1s, 2s, 4s, 8s, 16s).
+   * </ul>
+   *
+   * <p>If all retries are exhausted and the entry still cannot be published, a {@link
+   * BusinessException} is thrown with an appropriate {@link ErrorCode}.
    *
    * @param entryId the ID of the Contentful entry to publish
-   * @param version the version of the entry to publish
-   * @param tenant the tenant context for the Contentful space/environment
-   * @throws RateLimitExceededException if rate limiting occurs
-   * @throws BusinessException if publishing fails for non-retryable reasons
+   * @param version the current version of the entry; it is incremented if a version conflict occurs
+   * @param tenant the tenant identifier used for multi-tenancy in Contentful
+   * @throws BusinessException if publishing fails due to repeated rate limits, version mismatches,
+   *     or other unrecoverable Contentful API errors
    */
-  @Retryable(
-      retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
   @SneakyThrows
   public void publishEntry(String entryId, Integer version, String tenant) {
-    int attempt = 0;
-    while (attempt < 3) {
+    int versionAttempt = 0;
+    int rateLimitAttempt = 0;
+    long retryDelay = 1000;
+    while (versionAttempt < 3) {
       Response<ResponseBody> response =
           contentfulClient.publishEntry(entryId, tenant, version).execute();
-
-      if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
-        throw new RateLimitExceededException(
-            "Failed to publish entry. Contentful rate limit exceeded");
-      }
 
       if (response.isSuccessful()) {
         return;
       }
 
-      if (response.code() == 409 && isVersionMismatchError(response)) {
-        attempt++;
+      if (response.code() == HttpStatus.CONFLICT.value() && isVersionMismatchError(response)) {
+        versionAttempt++;
         version++;
+        continue;
+      }
+
+      if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+        if (rateLimitAttempt >= 5) {
+          throw new BusinessException(
+              ErrorCode.TOO_MANY_REQUESTS,
+              "Failed after 5 rate limit retries for entry: " + entryId);
+        }
+        // Exponential backoff: 1s, 2s, 4s, 8s, 16s
+        Thread.sleep(retryDelay);
+        retryDelay *= 2;
+        rateLimitAttempt++;
         continue;
       }
 
       responseCodeHandler.throwErrorIfResponseNotOk(
           response, ServiceNames.CONTENTFUL_SERVICE, "Failed to publish entry into Contentful.");
-    }
-  }
-
-  /**
-   * Recovery method for {@link #publishEntry(String, Integer, String)} triggered after retries
-   * fail.
-   *
-   * <p>This method throws a {@link BusinessException} with the appropriate {@link ErrorCode}
-   * depending on the root cause of the failure.
-   *
-   * @param e the exception that caused the retries to fail
-   * @param entryId the ID of the Contentful entry being published
-   * @param version the version of the Contentful entry being published
-   * @param tenant the tenant associated with the Contentful environment
-   * @return never returns normally — always throws a {@link BusinessException}
-   * @throws BusinessException wrapping the original cause
-   */
-  @Recover
-  public ContentfulEntry recoverPublishEntry(
-      Exception e, String entryId, Integer version, String tenant) {
-    if (e instanceof RateLimitExceededException) {
-      log.error("Failed to publish entry after retries");
-      throw new BusinessException(
-          ErrorCode.TOO_MANY_REQUESTS,
-          "Failed to publish entry after retries: "
-              + e.getMessage()
-              + " EntryId: "
-              + entryId
-              + " Version: "
-              + version
-              + ", Tenant: "
-              + tenant);
-
-    } else if (e instanceof BusinessException) {
-      throw (BusinessException) e;
-    } else {
-      log.error(
-          "Unexpected error while publishing entry - Tenant: {}, EntryId: {},Version: {}, Error: {}",
-          tenant,
-          entryId,
-          version,
-          e.getMessage(),
-          e);
-      throw new BusinessException(
-          ErrorCode.SERVER_ERROR,
-          "Unexpected error while publishing contentful entry: "
-              + e.getMessage()
-              + " EntryId: "
-              + entryId
-              + " Version: "
-              + version
-              + ", Tenant: "
-              + tenant);
     }
   }
 
@@ -692,8 +650,8 @@ public class ContentfulService {
    */
   @Retryable(
       retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
+      maxAttempts = 5,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 16000))
   @SneakyThrows
   public void bulkPublishEntries(List<BulkPublishRequest.Item> items, String tenant) {
     if (items.isEmpty()) return;
@@ -804,120 +762,67 @@ public class ContentfulService {
   }
 
   /**
-   * Patches an existing Contentful entry using JSON Patch operations.
+   * Applies a JSON Patch to a Contentful entry using the specified entry ID, version, and patch
+   * operations.
    *
-   * <p>This method applies a JSON Patch to a specific entry in Contentful for a given version and
-   * tenant. If a version conflict (HTTP 409) is detected, the method increments the version and
-   * retries up to 3 times to resolve the conflict.
+   * <p>This method includes built-in retry logic for handling:
    *
-   * <p>If all retry attempts fail due to rate limiting, the associated {@code
-   * recoverPatchContentfulEntry} method will be invoked.
+   * <ul>
+   *   <li><b>Version mismatches (HTTP 409)</b>: Retries up to 3 times, incrementing the version on
+   *       each attempt.
+   *   <li><b>Rate limit errors (HTTP 429)</b>: Retries up to 5 times using exponential backoff (1s,
+   *       2s, 4s, 8s, 16s) between attempts.
+   * </ul>
    *
-   * @param entryId the ID of the Contentful entry to be patched
-   * @param patchOps the list of JSON Patch operations to apply
-   * @param contentType the content type of the entry being patched
-   * @param version the current version of the entry
-   * @param tenant the tenant context for the operation
-   * @throws BusinessException if the operation fails permanently due to an error
+   * <p>If all retries are exhausted due to version conflicts or rate limits, a {@link
+   * BusinessException} is thrown.
+   *
+   * @param entryId the ID of the Contentful entry to patch
+   * @param patchOps the JSON Patch operations to apply (as a Jackson {@link ArrayNode})
+   * @param contentType the Contentful content type of the entry
+   * @param version the current version of the entry, incremented if version mismatch occurs
+   * @param tenant the tenant identifier for multi-tenancy support
+   * @throws BusinessException if the patch operation fails due to unrecoverable errors or exceeds
+   *     retry limits
    */
-  @Retryable(
-      retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
   @SneakyThrows
   public void patchContentfulEntry(
       String entryId, ArrayNode patchOps, String contentType, int version, String tenant) {
+    int versionAttempt = 0;
+    int rateLimitAttempt = 0;
+    long retryDelay = 1000;
     RequestBody patchBody =
         RequestBody.create(patchOps.toString(), MediaType.get("application/json-patch+json"));
 
-    int attempt = 0;
-    while (attempt < 3) {
+    while (versionAttempt < 3) {
       Response<ResponseBody> response =
           contentfulClient.patchEntry(entryId, tenant, contentType, version, patchBody).execute();
-
-      if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
-        throw new RateLimitExceededException(
-            "Failed to patch contentful entry. Contentful rate limit exceeded");
-      }
 
       if (response.isSuccessful()) {
         return;
       }
 
-      if (response.code() == 409 && isVersionMismatchError(response)) {
-        attempt++;
+      if (response.code() == HttpStatus.CONFLICT.value() && isVersionMismatchError(response)) {
+        versionAttempt++;
         version++;
         continue;
       }
 
+      if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+        if (rateLimitAttempt >= 5) {
+          throw new BusinessException(
+              ErrorCode.TOO_MANY_REQUESTS,
+              "Failed to patch contentful entry after 5 retries: " + entryId);
+        }
+        // Exponential backoff: 1s, 2s, 4s, 8s, 16s
+        Thread.sleep(retryDelay);
+        retryDelay *= 2;
+        rateLimitAttempt++;
+        continue;
+      }
+
       responseCodeHandler.throwErrorIfResponseNotOk(
-          response, ServiceNames.CONTENTFUL_SERVICE, "Failed to update Contentful Entry.");
-    }
-  }
-
-  /**
-   * Fallback method invoked when all retry attempts for {@code patchContentfulEntry} fail.
-   *
-   * @param e the exception that caused the retry mechanism to fail
-   * @param entryId the ID of the Contentful entry
-   * @param patchOps the patch operations that were attempted
-   * @param contentType the content type of the entry
-   * @param version the version used during patching
-   * @param tenant the tenant under which the operation was executed
-   * @return never returns normally; always throws a {@link BusinessException}
-   * @throws BusinessException describing the root cause of failure
-   */
-  @Recover
-  public ContentfulEntry recoverPatchContentfulEntry(
-      Exception e,
-      String entryId,
-      ArrayNode patchOps,
-      String contentType,
-      int version,
-      String tenant) {
-    if (e instanceof RateLimitExceededException) {
-      log.error("Failed to patch contentful entry after retries");
-      throw new BusinessException(
-          ErrorCode.TOO_MANY_REQUESTS,
-          "Failed to patch contentful entry after retries: "
-              + e.getMessage()
-              + " EntryId: "
-              + entryId
-              + " PatchOps: "
-              + patchOps
-              + " ContentType: "
-              + contentType
-              + " Version: "
-              + version
-              + ", Tenant: "
-              + tenant);
-
-    } else if (e instanceof BusinessException) {
-      throw (BusinessException) e;
-    } else {
-      log.error(
-          "Unexpected error while patching contentful entry - Tenant: {}, EntryId: {}, PatchOps: {}, ContentType: {}, Version: {}, Error: {}",
-          tenant,
-          entryId,
-          patchOps,
-          contentType,
-          version,
-          e.getMessage(),
-          e);
-      throw new BusinessException(
-          ErrorCode.SERVER_ERROR,
-          "Unexpected error while patching contentful entries: "
-              + e.getMessage()
-              + " EntryId: "
-              + entryId
-              + " PatchOps: "
-              + patchOps
-              + " ContentType: "
-              + contentType
-              + " Version: "
-              + version
-              + ", Tenant: "
-              + tenant);
+          response, ServiceNames.CONTENTFUL_SERVICE, "Failed to patch Contentful Entry.");
     }
   }
 
@@ -940,8 +845,8 @@ public class ContentfulService {
    */
   @Retryable(
       retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
+      maxAttempts = 5,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 16000))
   @SneakyThrows
   public ContentfulProductEntry getProductByProductKey(String productKey, String tenant) {
     Map<String, Object> queryParams =
@@ -1036,8 +941,8 @@ public class ContentfulService {
    */
   @Retryable(
       retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
+      maxAttempts = 5,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 16000))
   @SneakyThrows
   public List<ContentfulProductEntry> getAllProductsByProductKey(String productKey, String tenant) {
     Map<String, Object> queryParams =
@@ -1127,8 +1032,8 @@ public class ContentfulService {
    */
   @Retryable(
       retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
+      maxAttempts = 5,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 16000))
   @SneakyThrows
   public ContentfulProductEntry getProductByVariantKey(String variantKey, String tenant) {
     Map<String, Object> queryParams =
@@ -1219,8 +1124,8 @@ public class ContentfulService {
    */
   @Retryable(
       retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
+      maxAttempts = 5,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 16000))
   @SneakyThrows
   public void unpublishAndDeleteEntryByEntryId(String entryId, Integer version, String tenant) {
     // Unpublish entry
@@ -1303,8 +1208,8 @@ public class ContentfulService {
    */
   @Retryable(
       retryFor = {RateLimitExceededException.class},
-      maxAttempts = 3,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000))
+      maxAttempts = 5,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 16000))
   @SneakyThrows
   public void deleteEntryByEntryId(String entryId, String tenant) {
 

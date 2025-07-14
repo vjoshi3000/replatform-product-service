@@ -159,7 +159,7 @@ create_docker_image:
     - docker build --progress=plain --build-arg client_id="$CLIENT_ID" --build-arg client_secret="$CLIENT_SECRET" --build-arg clientId="$CLIENTID" --build-arg clientSecret="$CLIENTSECRET" -t product-service .
     # Skip for feature branches
     - |
-      if [[ "$CI_COMMIT_REF_NAME" != "main" && "$CI_COMMIT_REF_NAME" != "pipeline-creation" && ! "$CI_COMMIT_REF_NAME" =~ ^hotfix ]]; then
+      if [[ "$CI_COMMIT_REF_NAME" != "main" && ! "$CI_COMMIT_REF_NAME" =~ ^feature && ! "$CI_COMMIT_REF_NAME" =~ ^hotfix ]]; then
         echo "Non-main/develop branch detected. Skipping docker push."
         exit 0
       fi

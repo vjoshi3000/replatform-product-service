@@ -177,7 +177,7 @@ public class CommercetoolsPublishSyncService implements ProductSyncLegacyService
 
     // 2. Check for product-level updates (name, version etc.)
     ArrayNode productPatchOps =
-        checkProductLevelUpdates(existingProduct, commercetoolsProduct, tenant);
+        checkProductLevelUpdates(existingProduct, commercetoolsProduct, variant, tenant);
 
     if (!productPatchOps.isEmpty()) {
       contentfulService.patchAndPublishContentfulEntry(existingProduct, productPatchOps, tenant);
@@ -419,6 +419,7 @@ public class CommercetoolsPublishSyncService implements ProductSyncLegacyService
   private ArrayNode checkProductLevelUpdates(
       ContentfulProductEntry existingProduct,
       CommercetoolsProduct commercetoolsProduct,
+      CommercetoolsProductCatalogData.ProductData.ProductVariant variant,
       String tenant) {
 
     // Initialize array to hold all patch operations
@@ -460,9 +461,7 @@ public class CommercetoolsPublishSyncService implements ProductSyncLegacyService
     }
 
     // 3. Check for variantId changes
-    String newVariantId =
-        String.valueOf(
-            commercetoolsProduct.getMasterData().getCurrent().getMasterVariant().getId());
+    String newVariantId = String.valueOf(variant.getId());
     Map<?, ?> existingVariantIdValue = (Map<?, ?>) existingFields.get("variantId");
     if (existingVariantIdValue != null) {
       String existingVariantId = (String) existingVariantIdValue.get("en-GB");

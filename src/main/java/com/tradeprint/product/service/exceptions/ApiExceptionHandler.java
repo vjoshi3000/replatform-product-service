@@ -460,7 +460,7 @@ public class ApiExceptionHandler {
         .append(errorMessage)
         .append("\n")
         .append("Errors :")
-        .append(details.getErrors())
+        .append(details != null ? details.getErrors() : "")
         .append("\n");
 
     return sb.toString();

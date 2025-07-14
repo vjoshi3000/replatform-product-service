@@ -576,17 +576,26 @@ public class ContentfulService {
   }
 
   /**
-   * Publishes a Contentful entry by its ID and version for the specified tenant.
+   * Publishes a Contentful entry using its entry ID and version, with built-in retry mechanisms for
+   * handling version conflicts and rate limit exceptions.
    *
-   * <p>This method attempts to publish an entry to Contentful with up to 3 internal attempts in
-   * case of version mismatch errors (HTTP 409). On each 409 conflict, the version is incremented,
-   * assuming the conflict is due to an outdated version. If the request is successful, the method
-   * returns.
+   * <p>This method performs the following retry strategies:
+   *
+   * <ul>
+   *   <li>Retries up to 3 times if a {@code 409 Conflict} response is received due to a version
+   *       mismatch. In each retry, the version is incremented by 1.
+   *   <li>Retries up to 5 times if a {@code 429 Too Many Requests} response is received (rate
+   *       limiting), with exponential backoff starting at 1 second (1s, 2s, 4s, 8s, 16s).
+   * </ul>
+   *
+   * <p>If all retries are exhausted and the entry still cannot be published, a {@link
+   * BusinessException} is thrown with an appropriate {@link ErrorCode}.
    *
    * @param entryId the ID of the Contentful entry to publish
-   * @param version the version of the entry to publish
-   * @param tenant the tenant context for the Contentful space/environment
-   * @throws BusinessException if publishing fails for non-retryable reasons
+   * @param version the current version of the entry; it is incremented if a version conflict occurs
+   * @param tenant the tenant identifier used for multi-tenancy in Contentful
+   * @throws BusinessException if publishing fails due to repeated rate limits, version mismatches,
+   *     or other unrecoverable Contentful API errors
    */
   @SneakyThrows
   public void publishEntry(String entryId, Integer version, String tenant) {
@@ -607,12 +616,11 @@ public class ContentfulService {
         continue;
       }
 
-      if(response.code() == HttpStatus.TOO_MANY_REQUESTS.value()){
+      if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
         if (rateLimitAttempt >= 5) {
           throw new BusinessException(
-                  ErrorCode.TOO_MANY_REQUESTS,
-                  "Failed after 5 rate limit retries for entry: " + entryId
-          );
+              ErrorCode.TOO_MANY_REQUESTS,
+              "Failed after 5 rate limit retries for entry: " + entryId);
         }
         // Exponential backoff: 1s, 2s, 4s, 8s, 16s
         Thread.sleep(retryDelay);
@@ -754,21 +762,28 @@ public class ContentfulService {
   }
 
   /**
-   * Patches an existing Contentful entry using JSON Patch operations.
+   * Applies a JSON Patch to a Contentful entry using the specified entry ID, version, and patch
+   * operations.
    *
-   * <p>This method applies a JSON Patch to a specific entry in Contentful for a given version and
-   * tenant. If a version conflict (HTTP 409) is detected, the method increments the version and
-   * retries up to 3 times to resolve the conflict.
+   * <p>This method includes built-in retry logic for handling:
    *
-   * <p>If all retry attempts fail due to rate limiting, the associated {@code
-   * recoverPatchContentfulEntry} method will be invoked.
+   * <ul>
+   *   <li><b>Version mismatches (HTTP 409)</b>: Retries up to 3 times, incrementing the version on
+   *       each attempt.
+   *   <li><b>Rate limit errors (HTTP 429)</b>: Retries up to 5 times using exponential backoff (1s,
+   *       2s, 4s, 8s, 16s) between attempts.
+   * </ul>
    *
-   * @param entryId the ID of the Contentful entry to be patched
-   * @param patchOps the list of JSON Patch operations to apply
-   * @param contentType the content type of the entry being patched
-   * @param version the current version of the entry
-   * @param tenant the tenant context for the operation
-   * @throws BusinessException if the operation fails permanently due to an error
+   * <p>If all retries are exhausted due to version conflicts or rate limits, a {@link
+   * BusinessException} is thrown.
+   *
+   * @param entryId the ID of the Contentful entry to patch
+   * @param patchOps the JSON Patch operations to apply (as a Jackson {@link ArrayNode})
+   * @param contentType the Contentful content type of the entry
+   * @param version the current version of the entry, incremented if version mismatch occurs
+   * @param tenant the tenant identifier for multi-tenancy support
+   * @throws BusinessException if the patch operation fails due to unrecoverable errors or exceeds
+   *     retry limits
    */
   @SneakyThrows
   public void patchContentfulEntry(
@@ -783,7 +798,6 @@ public class ContentfulService {
       Response<ResponseBody> response =
           contentfulClient.patchEntry(entryId, tenant, contentType, version, patchBody).execute();
 
-
       if (response.isSuccessful()) {
         return;
       }
@@ -794,13 +808,11 @@ public class ContentfulService {
         continue;
       }
 
-
-      if(response.code() == HttpStatus.TOO_MANY_REQUESTS.value()){
+      if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
         if (rateLimitAttempt >= 5) {
           throw new BusinessException(
-                  ErrorCode.TOO_MANY_REQUESTS,
-                  "Failed to patch contentful entry after 5 retries: " + entryId
-          );
+              ErrorCode.TOO_MANY_REQUESTS,
+              "Failed to patch contentful entry after 5 retries: " + entryId);
         }
         // Exponential backoff: 1s, 2s, 4s, 8s, 16s
         Thread.sleep(retryDelay);

@@ -180,6 +180,9 @@ qa_deploy_product:
   extends: .deploy_base_product
   needs:
     - job: create_docker_image
+  environment:
+    name: QA
+    url: https://product.qa-replatform.tradeprint.co.uk
   variables:
     EKS_CLUSTER: replatform-qa
     ARGOCD_SERVER: argocd.qa-replatform.tradeprint.co.uk
@@ -203,6 +206,9 @@ stage_deploy_product:
   needs:
     - job: create_docker_image
     - job: qa_deploy_product
+  environment:
+    name: STAGE
+    url: https://product.stage-replatform.tradeprint.co.uk
   variables:
     EKS_CLUSTER: replatform-stage
     ARGOCD_SERVER: argocd.stage-replatform.tradeprint.co.uk
@@ -225,6 +231,9 @@ stage_rollback_product:
   extends: .deploy_base_product
   needs:
     - job: stage_deploy_product
+  environment:
+    name: STAGE
+    url: https://product.stage-replatform.tradeprint.co.uk
   variables:
     EKS_CLUSTER: replatform-stage
     ARGOCD_SERVER: argocd.stage-replatform.tradeprint.co.uk
@@ -248,6 +257,9 @@ prod_deploy_product:
   needs:
     - job: create_docker_image
     - job: stage_deploy_product
+  environment:
+    name: PROD
+    url: https://product.replatform.tradeprint.co.uk
   variables:
     EKS_CLUSTER: replatform-prod
     ARGOCD_SERVER: argocd.replatform.tradeprint.co.uk
@@ -270,6 +282,9 @@ prod_rollback_product:
   extends: .deploy_base_product
   needs:
     - job: prod_deploy_product
+  environment:
+    name: PROD
+    url: https://product.replatform.tradeprint.co.uk
   variables:
     EKS_CLUSTER: replatform-prod
     ARGOCD_SERVER: argocd.replatform.tradeprint.co.uk

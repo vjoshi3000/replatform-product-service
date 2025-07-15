@@ -99,7 +99,7 @@ public class ContentfulService {
    * @throws BusinessException indicating either too many requests or an internal server error
    */
   @Recover
-  public ContentfulEntry recoverQueryEntry(Exception e, String entryId, String tenant) {
+  public JSONObject recoverQueryEntry(Exception e, String entryId, String tenant) {
     if (e instanceof RateLimitExceededException) {
       log.error("Failed to query entry after retries");
       throw new BusinessException(
@@ -175,7 +175,7 @@ public class ContentfulService {
    * @throws BusinessException indicating either too many requests or an internal server error
    */
   @Recover
-  public ContentfulEntry recoverQueryProduct(Exception e, String entryId, String tenant) {
+  public ContentfulProduct recoverQueryProduct(Exception e, String entryId, String tenant) {
     if (e instanceof RateLimitExceededException) {
       log.error("Failed to query product after retries");
       throw new BusinessException(
@@ -263,7 +263,7 @@ public class ContentfulService {
    * @throws BusinessException wrapping the original failure reason
    */
   @Recover
-  public ContentfulEntry recoverQueryProductPageWithProductId(
+  public ContentfulProductPageEntry recoverQueryProductPageWithProductId(
       Exception e, String productId, String tenant) {
     if (e instanceof RateLimitExceededException) {
       log.error("Failed to query product page with productId");
@@ -679,11 +679,10 @@ public class ContentfulService {
    * @param e the exception that caused the retry mechanism to fail
    * @param items the list of {@link BulkPublishRequest.Item} attempted to be published
    * @param tenant the tenant context under which the bulk publish was attempted
-   * @return never returns normally — always throws a {@link BusinessException}
    * @throws BusinessException indicating the root cause of the failure
    */
   @Recover
-  public ContentfulEntry recoverBulkPublishEntries(
+  public void recoverBulkPublishEntries(
       Exception e, List<BulkPublishRequest.Item> items, String tenant) {
     if (e instanceof RateLimitExceededException) {
       log.error("Failed to bulk publish after retries");

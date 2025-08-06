@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration scan="true" scanPeriod="30 seconds">
+
+    <!-- 1) Set the root log level and point it to CONSOLE -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE" />
+    </root>
+
+    <!-- 2) Optional: give your application a context name -->
+    <contextName>PaymentService</contextName>
+
+    <!-- 3) Define a ConsoleAppender with PatternLayoutEncoder (no %processId) -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+            <!--
+                - %d{…}            → timestamp in ISO format (with timezone)
+                - %-5level         → log level, padded to 5 chars (e.g. INFO )
+                - [%thread]        → thread name in brackets
+                - %logger{36}      → logger name, shortened to 36 chars
+                - [%X{tenantId:-NA}]       → MDC key `tenantId` (or “NA” if not set)
+                - [%X{correlationId:-NA}]  → MDC key `correlationId` (or “NA” if not set)
+                - : %msg%n         → the actual log message + newline
+            -->
+            <pattern>
+                %d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] %logger{36} [%X{correlationId:-NA}] :  %msg%n
+            </pattern>
+        </encoder>
+    </appender>
+
+</configuration>

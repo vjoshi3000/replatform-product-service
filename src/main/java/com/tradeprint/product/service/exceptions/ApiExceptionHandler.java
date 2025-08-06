@@ -362,64 +362,37 @@ public class ApiExceptionHandler {
           servletRequest.getHeader("X-Correlation-ID"); // Get correlation ID from headers
       String pattern1 = "/v0/tenants/{tenant}/sync/products/{productId}/versions/{version}";
       String pattern2 = "/v0/tenants/{tenant}/sync/legacy-sync/products/{productKey}";
-      if (pathMatcher.match(pattern1, uri) || pathMatcher.match(pattern2, uri)) {
+      if (pathMatcher.match(pattern1, uri)) {
+        Map<String, String> pathVariables = pathMatcher.extractUriTemplateVariables(pattern1, uri);
+        String tenant = pathVariables.get("tenant");
+        String productId = pathVariables.get("productId");
+        int productVersion;
         try {
-          if (pathMatcher.match(pattern1, uri)) {
-            Map<String, String> pathVariables =
-                pathMatcher.extractUriTemplateVariables(pattern1, uri);
-            String tenant = pathVariables.get("tenant");
-            String productId = pathVariables.get("productId");
-            int productVersion;
-            try {
-              productVersion = Integer.parseInt(pathVariables.get("version"));
-            } catch (NumberFormatException nfe) {
-              // Handle the conversion error or assign a default value.
-              productVersion = 0;
-            }
-            String slackMessage =
-                buildSlackMessageForProductSyncFailure(
-                    tenant,
-                    productId,
-                    productVersion,
-                    action,
-                    correlationId,
-                    ex.getMessage(),
-                    bx != null
-                        ? bx.getDetails()
-                        : new Details(
-                            "", new ArrayList<>())); // sending empty object if not of business
-            slackNotificationService.sendNotification(slackMessage);
-          } else {
-            Map<String, String> pathVariables =
-                pathMatcher.extractUriTemplateVariables(pattern2, uri);
-            String tenant = pathVariables.get("tenant");
-            String productKey = pathVariables.get("productKey");
-            int productVersion;
-            try {
-              productVersion = Integer.parseInt(pathVariables.get("version"));
-            } catch (NumberFormatException nfe) {
-              // Handle the conversion error or assign a default value.
-              productVersion = 0;
-            }
-            String slackMessage =
-                buildSlackMessageForProductSyncFailure(
-                    tenant,
-                    productKey,
-                    productVersion,
-                    action,
-                    correlationId,
-                    ex.getMessage(),
-                    bx != null
-                        ? bx.getDetails()
-                        : new Details(
-                            "", new ArrayList<>())); // sending empty object if not of business
-            slackNotificationService.sendNotification(slackMessage);
-          }
-
-        } catch (Exception notificationException) {
-          // Don't let notification errors affect the main exception flow
-          log.error("Error sending Slack notification", notificationException);
+          productVersion = Integer.parseInt(pathVariables.get("version"));
+        } catch (NumberFormatException nfe) {
+          // Handle the conversion error or assign a default value.
+          productVersion = 0;
         }
+        String slackMessage =
+            buildSlackMessageForProductSyncFailure(
+                tenant,
+                productId,
+                productVersion,
+                action,
+                correlationId,
+                ex.getMessage(),
+                bx != null
+                    ? bx.getDetails()
+                    : new Details(
+                        "", new ArrayList<>())); // sending empty object if not of business
+        slackNotificationService.sendNotification(slackMessage);
+      }
+      if (pathMatcher.match(pattern2, uri)) {
+        Map<String, String> pathVariables = pathMatcher.extractUriTemplateVariables(pattern2, uri);
+        String tenant = pathVariables.get("tenant");
+        String productKey = pathVariables.get("productKey");
+        slackNotificationService.sendLegacySyncFailureNotification(
+            tenant, productKey, action, correlationId, ex);
       }
     }
   }

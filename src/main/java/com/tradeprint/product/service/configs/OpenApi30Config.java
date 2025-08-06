@@ -5,6 +5,7 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.SpecVersion;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.parameters.HeaderParameter;
 import io.swagger.v3.oas.models.security.OAuthFlow;
 import io.swagger.v3.oas.models.security.OAuthFlows;
 import io.swagger.v3.oas.models.security.Scopes;
@@ -14,6 +15,8 @@ import io.swagger.v3.oas.models.servers.Server;
 import io.swagger.v3.oas.models.tags.Tag;
 import java.util.List;
 import org.apache.commons.lang3.StringUtils;
+import org.springdoc.core.customizers.OperationCustomizer;
+import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -93,5 +96,26 @@ public class OpenApi30Config {
                 new Tag()
                     .name("Selection")
                     .description("Operations related to Product selection")));
+  }
+
+  @Bean
+  public GroupedOpenApi paymentApi() {
+    return GroupedOpenApi.builder()
+        .group("Product APIs")
+        .pathsToMatch("/v0/**")
+        .addOperationCustomizer(customOperationCustomizer())
+        .build();
+  }
+
+  private OperationCustomizer customOperationCustomizer() {
+    return (operation, handlerMethod) -> {
+      operation.addParametersItem(
+          new HeaderParameter()
+              .name("X-Correlation-ID")
+              .description("Correlation ID for the request identification and Logging purposes")
+              .example("123e4567-e89b-12d3-a456-426614174000")
+              .required(true));
+      return operation;
+    };
   }
 }

@@ -1,6 +1,9 @@
 package com.tradeprint.product.service.services;
 
+import static com.tradeprint.product.service.constant.ServiceNames.BACKBONE_SERVICE;
+
 import com.tradeprint.product.service.clients.retrofit.BackboneClient;
+import com.tradeprint.product.service.exceptions.RetrofitResponseCodeHandler;
 import com.tradeprint.product.service.models.commercetools.CommercetoolsProduct;
 import com.tradeprint.product.service.models.commercetools.CommercetoolsSyncAvailability;
 import lombok.AllArgsConstructor;
@@ -14,11 +17,14 @@ import retrofit2.Response;
 @AllArgsConstructor
 public class BackboneService {
   private final BackboneClient backboneClient;
+  private final RetrofitResponseCodeHandler retrofitResponseCodeHandler;
 
   @SneakyThrows
-  public CommercetoolsProduct getProductByKey(String key, String tenant) {
+  public CommercetoolsProduct getProductByKey(String productKey, String tenant) {
     Response<CommercetoolsProduct> response =
-        backboneClient.getProductByProductKey(key, tenant).execute();
+        backboneClient.getExpandedProduct(productKey, tenant).execute();
+    retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
+        response, BACKBONE_SERVICE, "Failed to fetch product from backbone by key " + productKey);
     return response.body();
   }
 
@@ -26,9 +32,13 @@ public class BackboneService {
   public String getProductVersion(String productKey, String tenant) {
     Response<CommercetoolsSyncAvailability> response =
         backboneClient.getProductSyncAvailability(productKey, tenant).execute();
-    if (response != null && response.body() != null) {
+    retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
+        response,
+        BACKBONE_SERVICE,
+        "Failed to fetch product version from backbone by key " + productKey);
+    if (response.body() != null && response.body().getAvailableCurrentVersion() != null) {
       return response.body().getAvailableCurrentVersion();
     }
-    return null;
+    return "";
   }
 }

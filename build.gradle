@@ -3,7 +3,7 @@ plugins {
 	id 'jacoco'
 	id 'checkstyle'
 	id 'com.diffplug.spotless' version '7.0.2'
-	id "org.springframework.boot" version "3.1.0"
+	id "org.springframework.boot" version "3.3.7"
 	id "io.spring.dependency-management" version "1.0.11.RELEASE"
 }
 
@@ -82,11 +82,13 @@ dependencies {
 
 	//  Algolia
 	implementation 'com.algolia:algoliasearch:4.2.4'
+	implementation 'com.contentful.java:java-sdk:10.5.23'
+	implementation 'com.contentful.java:cma-sdk:3.4.19'
 
 	// Retrofit2
 	implementation("com.squareup.retrofit2:retrofit:${versions.retrofit}")
 	implementation "com.squareup.retrofit2:converter-jackson:${versions.retrofit}"
-	implementation 'org.json:json:20210307'
+	implementation 'org.json:json:20231013'
 	implementation 'com.fasterxml.jackson.core:jackson-databind:2.15.2' // Use the latest version
 
 
@@ -109,7 +111,7 @@ tasks.named("test") {
 }
 
 checkstyle {
-	toolVersion = '10.12.4'
+	toolVersion = '10.26.1'
 	config = rootProject.resources.text.fromFile('config/checkstyle/checkstyle.xml')
 }
 

@@ -42,7 +42,6 @@ cimpress:
         - /v0/validate/**
         - /v0/tenants/{tenant}/categories/**
         - /v0/tenants/{tenant}/index
-        - /v0/tenants/{tenant}/sync/**
         - /swagger*/**
         - /v3/api-docs/*
         - /v3/api-docs

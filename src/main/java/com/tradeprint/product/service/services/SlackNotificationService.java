@@ -1,8 +1,13 @@
 package com.tradeprint.product.service.services;
 
 import com.tradeprint.product.service.clients.retrofit.SlackApiClient;
+import com.tradeprint.product.service.exceptions.BusinessException;
+import com.tradeprint.product.service.exceptions.Details;
 import java.io.IOException;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,11 +36,66 @@ public class SlackNotificationService {
 
     try {
       Response<Void> response = slackApiClient.postMessage(slackWebhookUrl, payload).execute();
-      if (!response.isSuccessful()) {
-        log.error("Failed to send Slack message. Response code: " + response.code());
+      if (!response.isSuccessful() && response.errorBody() != null) {
+        String error;
+        try {
+          error = response.errorBody().string();
+        } finally {
+          response.errorBody().close();
+        }
+        log.error("Failed to send Slack message. Code: {}, Error: {}", response.code(), error);
       }
     } catch (IOException e) {
       log.error("Error occurred while sending slack message: {} ", e.getMessage());
     }
+  }
+
+  public void sendLegacySyncFailureNotification(
+      String tenant, String productKey, String action, String correlationId, Exception ex) {
+    String process = "Product Microservice : Legacy Sync";
+    String serviceName = "";
+    List<String> errorMessages = new ArrayList<>();
+
+    if (ex instanceof BusinessException bx && bx.getDetails() != null) {
+      Details detailsObj = bx.getDetails();
+      serviceName = detailsObj.getServiceName();
+      if (detailsObj.getErrors() != null) {
+        errorMessages = detailsObj.getErrors();
+      }
+    }
+
+    StringBuilder formattedDetails = new StringBuilder();
+    if (!serviceName.isEmpty() || !errorMessages.isEmpty()) {
+      formattedDetails.append("Service Name: ").append(serviceName).append("\n");
+      if (!errorMessages.isEmpty()) {
+        formattedDetails.append("Errors:\n");
+        for (String error : errorMessages) {
+          formattedDetails.append("  - ").append(error).append("\n");
+        }
+      }
+    }
+
+    String payload =
+        """
+                      ```%s
+                      Product Key: %s
+                      Action: %s
+                      Tenant: %s
+                      Correlation Id: %s
+                      Timestamp: %s
+
+                      *Failed to sync product in contentful : Exception: %s*
+                      %s
+                      ```"""
+            .formatted(
+                process,
+                productKey,
+                action,
+                tenant,
+                correlationId,
+                LocalDateTime.now(),
+                ex.getMessage(),
+                formattedDetails.toString().trim());
+    sendNotification(payload);
   }
 }

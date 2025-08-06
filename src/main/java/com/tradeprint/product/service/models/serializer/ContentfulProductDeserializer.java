@@ -14,31 +14,60 @@ public class ContentfulProductDeserializer extends JsonDeserializer<ContentfulPr
   @Override
   public ContentfulProduct deserialize(JsonParser jp, DeserializationContext ctxt)
       throws IOException {
-    JsonNode rootNode = jp.getCodec().readTree(jp);
+    JsonNode root = jp.getCodec().readTree(jp);
+    JsonNode productNode = root.path("data").path("product");
+
     ContentfulProduct product = new ContentfulProduct();
+    product.setProductName(productNode.path("productName").asText(null));
+    product.setProductKey(productNode.path("productKey").asText(null));
+    product.setVariantKey(productNode.path("variantKey").asText(null));
+    product.setVariantId(productNode.path("variantId").asText(null));
+    product.setProductVersion(productNode.path("productVersion").asText(null));
 
-    // Navigate to the product node
-    JsonNode productNode = rootNode.path("data").path("product");
-
-    // Extract product name
-    product.setProductName(productNode.path("productName").asText());
-
-    // Extract attributes
     List<ContentfulProduct.ProductAttribute> attributes = new ArrayList<>();
-    JsonNode attributesNode = productNode.path("attributesCollection").path("attribute");
+    JsonNode attrsCollection =
+        productNode
+            .path("attributesCollection")
+            .path("attribute"); // GraphQL alias: attribute: items
 
-    if (attributesNode.isArray()) {
-      for (JsonNode attributeNode : attributesNode) {
+    if (attrsCollection.isArray()) {
+      for (JsonNode attrNode : attrsCollection) {
+        // skip if the node itself is null
+        if (attrNode.isNull()) continue;
+
+        JsonNode sys = attrNode.path("sys");
+        String attrId = sys.path("id").asText(null);
+        String name = attrNode.path("attributeName").asText(null);
+
+        // if both id and name are missing, drop this attribute entirely
+        if (attrId == null && name == null) continue;
+
         ContentfulProduct.ProductAttribute attribute = new ContentfulProduct.ProductAttribute();
-        attribute.setAttributeName(attributeNode.path("attributeName").asText());
+        attribute.setAttributeId(attrId);
+        attribute.setAttributeName(name);
 
-        List<String> values = new ArrayList<>();
-        JsonNode valuesNode =
-            attributeNode.path("attributeValuesCollection").path("attributeValue");
+        List<ContentfulProduct.ProductAttributeValue> values = new ArrayList<>();
+        JsonNode valsCollection =
+            attrNode
+                .path("attributeValuesCollection")
+                .path("attributeValue"); // GraphQL alias: attributeValue: items
 
-        if (valuesNode.isArray()) {
-          for (JsonNode valueNode : valuesNode) {
-            values.add(valueNode.path("attributeValueName").asText());
+        if (valsCollection.isArray()) {
+          for (JsonNode valNode : valsCollection) {
+            if (valNode.isNull()) continue;
+
+            JsonNode vSys = valNode.path("sys");
+            String valId = vSys.path("id").asText(null);
+            String valName = valNode.path("attributeValueName").asText(null);
+
+            // skip if both id and name are missing
+            if (valId == null && valName == null) continue;
+
+            ContentfulProduct.ProductAttributeValue pav =
+                new ContentfulProduct.ProductAttributeValue();
+            pav.setAttributeValueId(valId);
+            pav.setAttributeValueName(valName);
+            values.add(pav);
           }
         }
 

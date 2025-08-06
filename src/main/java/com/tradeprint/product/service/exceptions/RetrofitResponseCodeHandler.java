@@ -56,11 +56,23 @@ public class RetrofitResponseCodeHandler {
             }
           }
         } else if (errorObj.has("details")) {
-          JSONObject errorDetails = (JSONObject) errorObj.get("details");
-          JSONArray errors = errorDetails.getJSONArray("errors");
-          for (int i = 0; i < errors.length(); i++) {
-            JSONObject error = (JSONObject) errors.get(i);
-            errorMessages.add(error.getString("details"));
+          if (errorObj.has("message")) {
+            customMessage += " -> " + errorObj.getString("message");
+          }
+          JSONObject detailsObj = errorObj.getJSONObject("details");
+          if (detailsObj.has("serviceName")) {
+            serviceName += " -> " + detailsObj.getString("serviceName");
+          }
+          JSONArray errors = detailsObj.optJSONArray("errors");
+          if (errors != null) {
+            for (int i = 0; i < errors.length(); i++) {
+              Object errElem = errors.get(i);
+              if (errElem instanceof String) {
+                errorMessages.add((String) errElem);
+              } else {
+                errorMessages.add(errElem.toString());
+              }
+            }
           }
         } else if (errorObj.has("detail")) {
           errorMessages.add(errorObj.getString("detail"));

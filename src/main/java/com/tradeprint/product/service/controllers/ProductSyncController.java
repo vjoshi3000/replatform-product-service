@@ -1,12 +1,12 @@
 package com.tradeprint.product.service.controllers;
 
 import com.tradeprint.product.service.enums.ProductSyncAction;
+import com.tradeprint.product.service.enums.ProductSyncLegacyAction;
 import com.tradeprint.product.service.models.contentful.ContentfulProductEntry;
 import com.tradeprint.product.service.models.response.ProductSyncResponse;
 import com.tradeprint.product.service.services.factory.ProductSyncFactory;
-import com.tradeprint.product.service.services.factory.ProductSyncLegacyFactory;
-import com.tradeprint.product.service.services.sync.ProductSyncLegacyService;
 import com.tradeprint.product.service.services.sync.ProductSyncService;
+import com.tradeprint.product.service.services.sync.ProductSyncServiceLegacy;
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -19,7 +19,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import java.util.List;
-import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -37,7 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProductSyncController {
 
   private final ProductSyncFactory productSyncFactory;
-  private final ProductSyncLegacyFactory productSyncLegacyFactory;
+  private final ProductSyncServiceLegacy productSyncServiceLegacy;
 
   @Operation(
       summary = "Sync product version in cms (Contentful)",
@@ -97,21 +96,27 @@ public class ProductSyncController {
       })
   @PostMapping("/legacy-sync/products/{productKey}")
   public ResponseEntity<ProductSyncResponse> syncLegacyProduct(
-      @PathVariable String tenant,
-      @PathVariable String productKey,
       @Parameter(
+              description = "Tenant identifier",
               schema =
                   @Schema(
-                      allowableValues = {"Publish", "Unpublish"},
-                      defaultValue = "Publish"))
-          @RequestParam(defaultValue = "Publish")
-          ProductSyncAction action) {
-    ProductSyncLegacyService productSyncLegacyService =
-        productSyncLegacyFactory.getProductSyncLegacyService(action);
-    List<ContentfulProductEntry> productEntries = productSyncLegacyService.sync(productKey, tenant);
-    List<String> productEntryIds =
-        productEntries.stream().map(entry -> entry.getSys().getId()).collect(Collectors.toList());
-    return ResponseEntity.ok(
-        new ProductSyncResponse("Sync successful", productEntryIds, action.toString()));
+                      allowableValues = {"tradeprint-dev", "tradeprint-stage", "tradeprint-prod"}))
+          @PathVariable
+          String tenant,
+      @Parameter(description = "Product Key of the product to be synced", example = "PRD-IS1KJC6U")
+          @PathVariable
+          String productKey,
+      @Parameter(description = "Action to be performed on the product, Either Publish or Unpublish")
+          @RequestParam
+          ProductSyncLegacyAction action,
+      @Parameter(
+              description =
+                  "Optional variant key of the product to be synced, Pass if u want to sync only a specific variant",
+              example = "VAR-LFXXNKDI")
+          @RequestParam(required = false)
+          String variantKey) {
+    ProductSyncResponse response =
+        productSyncServiceLegacy.sync(tenant, productKey, action, variantKey);
+    return ResponseEntity.ok(response);
   }
 }

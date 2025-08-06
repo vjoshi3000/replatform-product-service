@@ -1,6 +1,5 @@
 package com.tradeprint.product.service.interceptors;
 
-import com.tradeprint.product.service.filters.CorrelationIdFilter;
 import com.tradeprint.product.service.utils.logger.LoggingService;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -35,37 +34,28 @@ public class OkhttpInterceptor implements Interceptor {
   public Response intercept(@NotNull Chain chain) throws IOException {
     long startTime = System.currentTimeMillis();
     Request request = chain.request();
-    String eTag = generateETag();
-
-    loggingService.log(request, eTag);
+    String etag = generateEtag();
+    loggingService.log(request, etag);
     Response response = chain.proceed(request);
     long duration = System.currentTimeMillis() - startTime;
     ResponseBody responseBody = response.body();
-    String correlationId = response.header(CorrelationIdFilter.X_CORRELATION_ID);
     if (responseBody != null) {
       String responseBodyString = responseBody.string();
       // Since calling responseBody.string() closes the response body,
       // we need to create a new response body and set it back to the response
       ResponseBody newResponseBody =
           ResponseBody.create(
-              responseBody.contentType(), responseBodyString.getBytes(StandardCharsets.UTF_8));
+              responseBodyString.getBytes(StandardCharsets.UTF_8), responseBody.contentType());
       response = response.newBuilder().body(newResponseBody).build();
-
       loggingService.log(
-          responseBodyString,
-          response.code(),
-          eTag,
-          correlationId,
-          duration,
-          request.url().toString());
+          responseBodyString, response.code(), etag, duration, request.url().toString());
     } else {
-      loggingService.log(
-          null, response.code(), eTag, correlationId, duration, request.url().toString());
+      loggingService.log(null, response.code(), etag, duration, request.url().toString());
     }
     return response;
   }
 
-  private String generateETag() {
+  private String generateEtag() {
     return RandomStringUtils.random(16, true, false).toLowerCase();
   }
 }

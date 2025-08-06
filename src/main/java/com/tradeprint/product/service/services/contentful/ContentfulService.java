@@ -1,21 +1,38 @@
 package com.tradeprint.product.service.services.contentful;
 
-import static com.tradeprint.product.service.enums.ServiceNames.CONTENTFUL_SERVICE;
+import static com.tradeprint.product.service.constant.ContentfulConstant.ATTRIBUTE_CONTENT_TYPE;
+import static com.tradeprint.product.service.constant.ContentfulConstant.ATTRIBUTE_VALUE_CONTENT_TYPE;
+import static com.tradeprint.product.service.constant.ContentfulConstant.LOCALE_EN_GB;
+import static com.tradeprint.product.service.constant.ContentfulConstant.PRODUCT_CONTENT_TYPE;
+import static com.tradeprint.product.service.constant.ContentfulConstant.PRODUCT_PAGE_CONTENT_TYPE;
+import static com.tradeprint.product.service.constant.ServiceNames.CONTENTFUL_SERVICE;
 
+import com.contentful.java.cda.CDAArray;
+import com.contentful.java.cda.CDAEntry;
+import com.contentful.java.cma.model.CMAEntry;
+import com.contentful.java.cma.model.CMALink;
+import com.contentful.java.cma.model.CMAResource;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.tradeprint.product.service.clients.retrofit.ContentfulClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulGraphqlClient;
-import com.tradeprint.product.service.constant.ServiceNames;
 import com.tradeprint.product.service.exceptions.BusinessException;
 import com.tradeprint.product.service.exceptions.ErrorCode;
 import com.tradeprint.product.service.exceptions.RateLimitExceededException;
 import com.tradeprint.product.service.exceptions.RetrofitResponseCodeHandler;
+import com.tradeprint.product.service.models.commercetools.CommercetoolsProductAttribute;
+import com.tradeprint.product.service.models.commercetools.CommercetoolsProductAttributeValue;
+import com.tradeprint.product.service.models.commercetools.CommercetoolsProductVariant;
 import com.tradeprint.product.service.models.contentful.*;
 import com.tradeprint.product.service.utils.contentful.ContentfulQueryBuilder;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -58,7 +75,7 @@ public class ContentfulService {
   private final ContentfulGraphqlClient contentfulGraphqlClient;
   private final ContentfulClient contentfulClient;
   private final RetrofitResponseCodeHandler responseCodeHandler;
-
+  private final ContentfulEntryService contentfulEntryService;
   /**
    * Queries a Contentful entry by its ID for a specific tenant.
    *
@@ -84,7 +101,7 @@ public class ContentfulService {
       throw new RateLimitExceededException("Failed to query entry. Contentful rate limit exceeded");
     }
     responseCodeHandler.throwErrorIfResponseNotOk(
-        response, CONTENTFUL_SERVICE.serviceName, "Failed to query Entry from Contentful.");
+        response, CONTENTFUL_SERVICE, "Failed to query Entry from Contentful.");
     String jsonString = response.body().string();
     return new JSONObject(jsonString);
   }
@@ -131,34 +148,13 @@ public class ContentfulService {
     }
   }
 
-  /**
-   * Queries a Contentful product by its entry ID for a given tenant.
-   *
-   * <p>If all retry attempts fail, the {@link #recoverQueryProduct(Exception, String, String)}
-   * method is invoked.
-   *
-   * @param entryId the ID of the product entry to fetch
-   * @param tenant the tenant context for the query
-   * @return the {@link ContentfulProduct} object returned from the Contentful service
-   * @throws RateLimitExceededException if rate limits are exceeded beyond retry attempts
-   * @throws BusinessException for business rule violations or server errors
-   */
-  @Retryable(
-      retryFor = {RateLimitExceededException.class},
-      maxAttempts = 5,
-      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 16000))
   @SneakyThrows
   public ContentfulProduct queryProduct(String entryId, String tenant) {
-
     String query = buildProductQuery(entryId);
     Response<ContentfulProduct> response =
         contentfulGraphqlClient.queryProduct(tenant, query).execute();
-    if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
-      throw new RateLimitExceededException(
-          "Failed to query product. Contentful rate limit exceeded");
-    }
     responseCodeHandler.throwErrorIfResponseNotOk(
-        response, CONTENTFUL_SERVICE.serviceName, "Failed to fetch Product from Contentful.");
+        response, CONTENTFUL_SERVICE, "Failed to query Product from Contentful.");
     return response.body();
   }
 
@@ -342,7 +338,7 @@ public class ContentfulService {
           "Failed to create entry. Contentful Rate Limit Exceeded");
     }
     responseCodeHandler.throwErrorIfResponseNotOk(
-        response, ServiceNames.CONTENTFUL_SERVICE, "Failed to create Entry into contentful.");
+        response, CONTENTFUL_SERVICE, "Failed to create Entry into contentful.");
     return response.body();
   }
 
@@ -430,7 +426,7 @@ public class ContentfulService {
     }
     responseCodeHandler.throwErrorIfResponseNotOk(
         response,
-        ServiceNames.CONTENTFUL_SERVICE,
+        CONTENTFUL_SERVICE,
         "Failed to create Entry with ID: " + entryId + " into contentful. ");
     return response.body();
   }
@@ -518,7 +514,7 @@ public class ContentfulService {
 
     responseCodeHandler.throwErrorIfResponseNotOk(
         response,
-        ServiceNames.CONTENTFUL_SERVICE,
+        CONTENTFUL_SERVICE,
         "Failed to fetch entry with ID: " + entryId + " Entry not Found in Contentful.");
     return response.body();
   }
@@ -630,7 +626,7 @@ public class ContentfulService {
       }
 
       responseCodeHandler.throwErrorIfResponseNotOk(
-          response, ServiceNames.CONTENTFUL_SERVICE, "Failed to publish entry into Contentful.");
+          response, CONTENTFUL_SERVICE, "Failed to publish entry into Contentful.");
     }
   }
 
@@ -667,7 +663,7 @@ public class ContentfulService {
           "Failed to bulk publish entries. Contentful rate limit exceeded");
     }
     responseCodeHandler.throwErrorIfResponseNotOk(
-        response, ServiceNames.CONTENTFUL_SERVICE, "Failed To publish Bulk entry into contentful.");
+        response, CONTENTFUL_SERVICE, "Failed To publish Bulk entry into contentful.");
   }
   /**
    * Recovery method for {@link #bulkPublishEntries(List, String)} triggered when all retry attempts
@@ -754,9 +750,7 @@ public class ContentfulService {
       Thread.sleep(2000);
 
       responseCodeHandler.throwErrorIfResponseNotOk(
-          response,
-          ServiceNames.CONTENTFUL_SERVICE,
-          "Failed To unpublish Bulk entry into contentful");
+          response, CONTENTFUL_SERVICE, "Failed To unpublish Bulk entry into contentful");
     }
   }
 
@@ -821,7 +815,7 @@ public class ContentfulService {
       }
 
       responseCodeHandler.throwErrorIfResponseNotOk(
-          response, ServiceNames.CONTENTFUL_SERVICE, "Failed to patch Contentful Entry.");
+          response, CONTENTFUL_SERVICE, "Failed to patch Contentful Entry.");
     }
   }
 
@@ -1324,11 +1318,19 @@ public class ContentfulService {
         + entryId
         + "\", locale: \"en-GB\") { "
         + "productName: productName "
+        + "productKey: productKey "
+        + "variantKey: variantKey "
+        + "variantId: variantId "
+        + "productVersion: productVersion "
         + "attributesCollection {\n"
         + "      attribute: items {\n"
+        + "    sys { id }\n"
+        + "    attributeId: sys { id }\n"
         + "        attributeName\n"
         + "        attributeValuesCollection {\n"
         + "          attributeValue: items {\n"
+        + "        sys { id }\n"
+        + "        attributeValueId: sys { id }\n"
         + "            attributeValueName\n"
         + "          }\n"
         + "        }\n"
@@ -1355,5 +1357,337 @@ public class ContentfulService {
       return errorBody.contains("\"id\":\"VersionMismatch\"");
     }
     return false;
+  }
+
+  public void createProduct(
+      String entryId,
+      String productKey,
+      String productVersion,
+      String productName,
+      CommercetoolsProductVariant productVariant,
+      String tenant,
+      boolean isRuleBased) {
+
+    List<CMAResource> attributeLinks = new ArrayList<>();
+
+    // For each backbone attribute, create an Attribute entry and its Value entries
+    for (CommercetoolsProductAttribute attr : productVariant.getAttributes()) {
+      if (!isValidForSync(attr, isRuleBased)) {
+        continue;
+      }
+      CMAEntry attrEntry = createNewAttribute(tenant, attr);
+      attributeLinks.add(new CMALink(attrEntry));
+    }
+
+    // Create the Product entry
+    CMAEntry prodEntry = new CMAEntry().setId(entryId);
+    populateProductFields(
+        prodEntry, productKey, productName, productVersion, productVariant, attributeLinks);
+    saveAndPublishNew(tenant, prodEntry, PRODUCT_CONTENT_TYPE);
+    log.info("Successfully created and published product entry {}", entryId);
+  }
+
+  public void updateProduct(
+      String entryId,
+      String productKey,
+      String productVersion,
+      String productName,
+      CommercetoolsProductVariant variant,
+      String tenant,
+      boolean isRuleBased,
+      ContentfulProduct existing) {
+    log.info("Updating product {} (version={}, key={})", entryId, productVersion, productKey);
+
+    // Get incoming attributes that are valid for sync
+    List<CommercetoolsProductAttribute> validIncomingAttrs =
+        variant.getAttributes().stream().filter(attr -> isValidForSync(attr, isRuleBased)).toList();
+
+    // Create maps for easy lookup
+    Map<String, CommercetoolsProductAttribute> incomingAttrsByName =
+        validIncomingAttrs.stream()
+            .collect(Collectors.toMap(attr -> attr.getLabel().get("en"), Function.identity()));
+
+    Map<String, ContentfulProduct.ProductAttribute> existingAttrsByName =
+        existing.getAttributes().stream()
+            .collect(
+                Collectors.toMap(
+                    ContentfulProduct.ProductAttribute::getAttributeName, Function.identity()));
+
+    List<CMAResource> updatedAttributeLinks = new ArrayList<>();
+
+    // Process each incoming attribute
+    for (String attrName : incomingAttrsByName.keySet()) {
+      CommercetoolsProductAttribute incomingAttr = incomingAttrsByName.get(attrName);
+      ContentfulProduct.ProductAttribute existingAttr = existingAttrsByName.get(attrName);
+
+      if (existingAttr == null) {
+        // New attribute - create it
+        CMAEntry newAttrEntry = createNewAttribute(tenant, incomingAttr);
+        updatedAttributeLinks.add(createLink(newAttrEntry.getId()));
+      } else {
+        // Existing attribute - check if values changed
+        if (hasValuesChanged(incomingAttr.getValue(), existingAttr.getAttributeValues())) {
+          // Values changed - update the attribute
+          updateAttributeValues(
+              tenant,
+              existingAttr.getAttributeId(),
+              incomingAttr.getValue(),
+              existingAttr.getAttributeValues());
+        }
+        // Always add to links (whether updated or not)
+        updatedAttributeLinks.add(createLink(existingAttr.getAttributeId()));
+      }
+    }
+
+    // Delete attributes that are no longer needed
+    for (ContentfulProduct.ProductAttribute existingAttr : existing.getAttributes()) {
+      if (!incomingAttrsByName.containsKey(existingAttr.getAttributeName())) {
+        deleteEntry(tenant, existingAttr.getAttributeId());
+      }
+    }
+
+    // Update product with new attribute links
+    // Patch product fields
+    CMAEntry productEntry = contentfulEntryService.fetchOne(tenant, entryId);
+    populateProductFields(
+        productEntry, productKey, productName, productVersion, variant, updatedAttributeLinks);
+    saveAndPublish(tenant, productEntry);
+  }
+
+  public void deleteProduct(String productId, String tenant) {
+    log.info("Unpublishing and deleting product {}", productId);
+
+    ContentfulProduct contentfulProduct = queryProduct(productId, tenant);
+    if (contentfulProduct == null) {
+      log.warn("Product {} not found, nothing to delete", productId);
+      return;
+    }
+
+    // Delete all attributes and their values
+    if (contentfulProduct.getAttributes() != null) {
+      for (ContentfulProduct.ProductAttribute attribute : contentfulProduct.getAttributes()) {
+        deleteAttributeAndValues(tenant, attribute);
+      }
+    }
+
+    // Finally delete the product and remove its reference from ProductPage
+    deleteEntry(tenant, productId);
+    removeProductPagesThatReferenceProduct(tenant, productId);
+
+    log.info("Successfully deleted product {} ", productId);
+  }
+
+  private void populateProductFields(
+      CMAEntry entry,
+      String productKey,
+      String productName,
+      String productVersion,
+      CommercetoolsProductVariant variant,
+      List<CMAResource> attributes) {
+
+    entry.setField("productKey", LOCALE_EN_GB, productKey);
+    entry.setField("productName", LOCALE_EN_GB, productName);
+    entry.setField("productVersion", LOCALE_EN_GB, productVersion);
+    entry.setField("variantKey", LOCALE_EN_GB, variant.getSku());
+    entry.setField("variantId", LOCALE_EN_GB, variant.getId().toString());
+
+    if (attributes != null && !attributes.isEmpty()) {
+      entry.setField("attributes", LOCALE_EN_GB, attributes);
+    }
+  }
+
+  private List<CMAResource> createAttributeValues(
+      String tenant, List<CommercetoolsProductAttributeValue> values) {
+    List<CMAResource> valueLinks = new ArrayList<>();
+
+    for (CommercetoolsProductAttributeValue value : values) {
+      String valueName = getValueName(value);
+      if (valueName == null) continue;
+
+      CMAEntry valueEntry = new CMAEntry();
+      valueEntry.setField("attributeValueName", LOCALE_EN_GB, valueName);
+      CMAEntry created = saveAndPublishNew(tenant, valueEntry, ATTRIBUTE_VALUE_CONTENT_TYPE);
+      valueLinks.add(createLink(created.getId()));
+    }
+
+    return valueLinks;
+  }
+
+  private CMAEntry createNewAttribute(String tenant, CommercetoolsProductAttribute attribute) {
+    CMAEntry attrEntry = new CMAEntry();
+    attrEntry.setField("attributeName", LOCALE_EN_GB, attribute.getLabel().get("en"));
+    attrEntry.setField("attributeCategory", LOCALE_EN_GB, getAttributeType(attribute.getName()));
+
+    List<CMAResource> valueLinks = createAttributeValues(tenant, attribute.getValue());
+    if (!valueLinks.isEmpty()) {
+      attrEntry.setField("attributeValues", LOCALE_EN_GB, valueLinks);
+    }
+
+    return saveAndPublishNew(tenant, attrEntry, ATTRIBUTE_CONTENT_TYPE);
+  }
+
+  private void updateAttributeValues(
+      String tenant,
+      String attributeId,
+      List<CommercetoolsProductAttributeValue> incomingValues,
+      List<ContentfulProduct.ProductAttributeValue> existingValues) {
+
+    // Create lookup map for existing values
+    Map<String, String> existingValuesByName =
+        existingValues.stream()
+            .collect(
+                Collectors.toMap(
+                    ContentfulProduct.ProductAttributeValue::getAttributeValueName,
+                    ContentfulProduct.ProductAttributeValue::getAttributeValueId));
+
+    List<CMAResource> updatedValueLinks = new ArrayList<>();
+
+    // Process incoming values
+    for (CommercetoolsProductAttributeValue incomingValue : incomingValues) {
+      String valueName = getValueName(incomingValue);
+      if (valueName == null) continue;
+
+      String existingId = existingValuesByName.remove(valueName);
+      if (existingId != null) {
+        // Value exists - reuse it
+        updatedValueLinks.add(createLink(existingId));
+      } else {
+        // New value - create it
+        CMAEntry newValueEntry = new CMAEntry();
+        newValueEntry.setField("attributeValueName", LOCALE_EN_GB, valueName);
+        CMAEntry created = saveAndPublishNew(tenant, newValueEntry, ATTRIBUTE_VALUE_CONTENT_TYPE);
+        updatedValueLinks.add(createLink(created.getId()));
+      }
+    }
+
+    // Delete values that are no longer needed
+    existingValuesByName.values().forEach(valueId -> deleteEntry(tenant, valueId));
+
+    // Update the attribute with new values
+    CMAEntry attrEntry = contentfulEntryService.fetchOne(tenant, attributeId);
+    attrEntry.setField("attributeValues", LOCALE_EN_GB, updatedValueLinks);
+    saveAndPublish(tenant, attrEntry);
+  }
+
+  private void deleteAttributeAndValues(
+      String tenant, ContentfulProduct.ProductAttribute attribute) {
+    try {
+      log.info("Deleting attribute {} and its values", attribute.getAttributeName());
+
+      // Delete all attribute values first
+      if (attribute.getAttributeValues() != null) {
+        for (ContentfulProduct.ProductAttributeValue value : attribute.getAttributeValues()) {
+          deleteEntry(tenant, value.getAttributeValueId());
+        }
+      }
+      // Then delete the attribute itself
+      deleteEntry(tenant, attribute.getAttributeId());
+
+    } catch (Exception e) {
+      log.error("Error deleting attribute {}: {}", attribute.getAttributeName(), e.getMessage(), e);
+      // Continue with other attributes even if one fails
+    }
+  }
+
+  private boolean hasValuesChanged(
+      List<CommercetoolsProductAttributeValue> incomingValues,
+      List<ContentfulProduct.ProductAttributeValue> existingValues) {
+
+    Set<String> incomingNames =
+        incomingValues.stream()
+            .map(this::getValueName)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+
+    Set<String> existingNames =
+        existingValues.stream()
+            .map(ContentfulProduct.ProductAttributeValue::getAttributeValueName)
+            .collect(Collectors.toSet());
+
+    return !incomingNames.equals(existingNames);
+  }
+
+  private String getAttributeType(String attributeName) {
+    if (attributeName == null || attributeName.length() < 3) {
+      return null;
+    }
+    String suffix = attributeName.substring(attributeName.length() - 3).toUpperCase();
+    return ("LOV".equals(suffix) || "LOR".equals(suffix)) ? suffix : null;
+  }
+
+  private String getValueName(CommercetoolsProductAttributeValue value) {
+    return Optional.ofNullable(value.getLabel()).map(labels -> labels.get("en")).orElse(null);
+  }
+
+  private CMAResource createLink(String id) {
+    return new CMALink(new CMAEntry().setId(id));
+  }
+
+  private boolean isValidForSync(CommercetoolsProductAttribute attribute, boolean isRuleBased) {
+    String name = attribute.getName();
+    //    if ("mcpSKU___LOV".equals(name)
+    //            || "Fulfiller___LOV".equals(name)
+    //            || "Fulfiller_Location___LOV".equals(name)) {
+    //      return true;
+    //    }
+
+    if (isRuleBased) {
+      return attribute.isSelectable();
+    }
+
+    List<CommercetoolsProductAttributeValue> values = attribute.getValue();
+    if (values.size() > 1) {
+      return true;
+    }
+    return name != null && name.endsWith("___LOR");
+  }
+
+  private CMAEntry saveAndPublishNew(String tenant, CMAEntry entry, String contentType) {
+    CMAEntry created = contentfulEntryService.create(tenant, entry, contentType);
+    contentfulEntryService.publish(tenant, created);
+    return created;
+  }
+
+  private void saveAndPublish(String tenant, CMAEntry entry) {
+    CMAEntry updated = contentfulEntryService.update(tenant, entry);
+    contentfulEntryService.publish(tenant, updated);
+  }
+
+  private void deleteEntry(String tenant, String id) {
+    CMAEntry entry = new CMAEntry().setId(id);
+    contentfulEntryService.unpublish(tenant, entry);
+    contentfulEntryService.delete(tenant, entry);
+  }
+
+  public List<CDAEntry> fetchAllMatchingProducts(
+      String tenant, String productKey, String variantKey) {
+    CDAArray result =
+        contentfulEntryService.fetchAll(PRODUCT_CONTENT_TYPE, "productKey", productKey, tenant);
+
+    return result.items().stream()
+        .map(CDAEntry.class::cast)
+        .filter(entry -> productKey.equals(entry.getField("productKey")))
+        .filter(entry -> variantKey == null || variantKey.equals(entry.getField("variantKey")))
+        .toList();
+  }
+
+  public void removeProductPagesThatReferenceProduct(String tenant, String productId) {
+    CDAArray result =
+        contentfulEntryService.fetchAll(
+            PRODUCT_PAGE_CONTENT_TYPE, "product.sys.id", productId, tenant);
+
+    List<CDAEntry> productPages = result.items().stream().map(CDAEntry.class::cast).toList();
+
+    if (productPages.isEmpty()) {
+      log.info("No productPage entries found linking to product {}", productId);
+      return;
+    }
+
+    for (CDAEntry page : productPages) {
+      CMAEntry draftPage = contentfulEntryService.fetchOne(tenant, page.id());
+      draftPage.setField("product", LOCALE_EN_GB, null);
+      contentfulEntryService.update(tenant, draftPage);
+      log.info("Removed reference to product {} from productPage {}", productId, page.id());
+    }
   }
 }

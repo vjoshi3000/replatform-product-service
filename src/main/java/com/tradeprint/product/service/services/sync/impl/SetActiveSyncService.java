@@ -99,7 +99,7 @@ public class SetActiveSyncService implements ProductSyncService {
       if (oldProduct != null && oldProduct.getAttributes() != null) {
         for (ContentfulProduct.ProductAttribute oldAttr : oldProduct.getAttributes()) {
           oldAttributesOrder.add(oldAttr.getAttributeName());
-          oldAttributeValuesOrder.put(oldAttr.getAttributeName(), oldAttr.getAttributeValues());
+          oldAttributeValuesOrder.put(oldAttr.getAttributeName(), oldAttr.getAttributeValueNames());
         }
       }
     }

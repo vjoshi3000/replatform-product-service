@@ -9,6 +9,7 @@ import okhttp3.Interceptor;
 import okhttp3.Request;
 import okhttp3.Response;
 import org.jetbrains.annotations.NotNull;
+import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
@@ -24,9 +25,6 @@ import org.springframework.stereotype.Service;
 @AllArgsConstructor
 @Slf4j
 public class OutgoingRequestCorrelationIdInterceptor implements Interceptor {
-
-  private CorrelationIdFilter correlationIdFilter;
-
   /**
    * Intercepts an HTTP request and adds a correlation ID header to it.
    *
@@ -38,19 +36,15 @@ public class OutgoingRequestCorrelationIdInterceptor implements Interceptor {
   @Override
   public Response intercept(@NotNull Chain chain) throws IOException {
     Request request = chain.request();
-
-    String correlationID = correlationIdFilter.getCorrelationId();
-
-    if (correlationID == null) {
-      log.info("Unexpected behaviour occurred while calling " + request.url() + request.method());
-      correlationID = UUID.randomUUID().toString();
+    String correlationId = MDC.get("correlationId");
+    if (correlationId == null) {
+      log.info("Unexpected behaviour occurred while calling {}{}", request.url(), request.method());
+      correlationId = UUID.randomUUID().toString();
       log.info(
-          "Correlation ID " + correlationID + " assigned to " + request.url() + request.method());
+          "Correlation ID {} assigned to {}{}", correlationId, request.url(), request.method());
     }
-
     Request requestWithCorrelationId =
-        request.newBuilder().addHeader(CorrelationIdFilter.X_CORRELATION_ID, correlationID).build();
-
+        request.newBuilder().addHeader(CorrelationIdFilter.X_CORRELATION_ID, correlationId).build();
     return chain.proceed(requestWithCorrelationId);
   }
 }

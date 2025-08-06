@@ -89,8 +89,7 @@ public class RoutesHandlerFilter extends RequestContextFilter {
     return ignoredRoutes.stream()
         .anyMatch(
             route -> {
-              String regex =
-                  route.replace("**", ".*"); // Convert "/v0/tenants/**" -> "/v0/tenants/.*"
+              String regex = route.replace("**", ".*");
               return requestUri.matches(regex);
             });
   }

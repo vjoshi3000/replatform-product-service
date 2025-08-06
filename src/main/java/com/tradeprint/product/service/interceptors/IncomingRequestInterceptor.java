@@ -4,7 +4,6 @@ import com.tradeprint.product.service.utils.logger.LoggerConfig;
 import com.tradeprint.product.service.utils.logger.LoggingService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
@@ -21,13 +20,19 @@ public class IncomingRequestInterceptor implements HandlerInterceptor {
   @Override
   public boolean preHandle(
       HttpServletRequest request, HttpServletResponse response, Object handler) {
-    if (request.getMethod().equals(HttpMethod.GET.name())
-        || request.getMethod().equals(HttpMethod.DELETE.name())
-        || request.getMethod().equals(HttpMethod.HEAD.name())) {
-      if (!LoggerConfig.isRouteIgnored(request.getRequestURI())) {
-        loggingService.log(request);
-      }
+    if (!LoggerConfig.isRouteIgnored(request.getRequestURI())) {
+      loggingService.log(request);
     }
+    request.setAttribute("startTime", System.currentTimeMillis());
     return true;
+  }
+
+  @Override
+  public void afterCompletion(
+      HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex)
+      throws Exception {
+    if (!LoggerConfig.isRouteIgnored(request.getRequestURI())) {
+      loggingService.log(request, response);
+    }
   }
 }

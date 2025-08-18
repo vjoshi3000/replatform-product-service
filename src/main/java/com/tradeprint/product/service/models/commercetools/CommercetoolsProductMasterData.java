@@ -10,11 +10,11 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CommercetoolsProductMasterData {
-  private Boolean published;
+  private boolean published;
 
   private CommercetoolsProductData current;
 
   private CommercetoolsProductData staged;
 
-  private Boolean hasStagedChanges;
+  private boolean hasStagedChanges;
 }

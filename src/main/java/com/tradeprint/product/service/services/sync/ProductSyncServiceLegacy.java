@@ -7,6 +7,7 @@ import com.tradeprint.product.service.exceptions.ErrorCode;
 import com.tradeprint.product.service.models.SyncExecution;
 import com.tradeprint.product.service.models.commercetools.CommercetoolsProduct;
 import com.tradeprint.product.service.models.commercetools.CommercetoolsProductVariant;
+import com.tradeprint.product.service.models.commercetools.CommercetoolsSyncAvailability;
 import com.tradeprint.product.service.models.contentful.ContentfulProduct;
 import com.tradeprint.product.service.models.response.ProductSyncResponse;
 import com.tradeprint.product.service.services.BackboneService;
@@ -37,8 +38,9 @@ public class ProductSyncServiceLegacy {
         action,
         variantKey);
 
+    String syncKey = tenant + "|" + productKey;
     SyncExecution currentSync = new SyncExecution(productKey);
-    SyncExecution previousSync = activeSyncs.put(productKey, currentSync);
+    SyncExecution previousSync = activeSyncs.put(syncKey, currentSync);
     if (previousSync != null) {
       log.info(
           "New sync detected for {}, cancelling previous run (id: {}), starting new run (id: {})",
@@ -56,7 +58,7 @@ public class ProductSyncServiceLegacy {
             case Unpublish -> unpublishProduct(tenant, productKey, variantKey, currentSync);
           };
     } finally {
-      activeSyncs.remove(productKey, currentSync);
+      activeSyncs.remove(syncKey, currentSync);
       log.debug(
           "Cleaned up sync execution for {} (id: {})", productKey, currentSync.getExecutionId());
     }
@@ -84,7 +86,21 @@ public class ProductSyncServiceLegacy {
           ErrorCode.UNPROCESSABLE_ENTITY, "Product has missing current Master Data");
     }
 
-    String productVersion = backboneService.getProductVersion(productKey, tenant);
+    if (!product.getMasterData().isPublished()) {
+      throw new BusinessException(
+          ErrorCode.UNPROCESSABLE_ENTITY, "Product is not in published state");
+    }
+
+    CommercetoolsSyncAvailability syncVersionDetails =
+        backboneService.getProductVersion(productKey, tenant);
+    if (syncVersionDetails == null
+        || syncVersionDetails.getCurrent() == null
+        || syncVersionDetails.getCurrent().getPresentVersion() == null) {
+      throw new BusinessException(
+          ErrorCode.UNPROCESSABLE_ENTITY, "Product has missing sync version details");
+    }
+    String productVersion = syncVersionDetails.getCurrent().getPresentVersion();
+
     List<CommercetoolsProductVariant> variants =
         product.getMasterData().getCurrent().getAllVariants();
 

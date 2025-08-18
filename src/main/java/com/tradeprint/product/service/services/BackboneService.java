@@ -29,16 +29,14 @@ public class BackboneService {
   }
 
   @SneakyThrows
-  public String getProductVersion(String productKey, String tenant) {
+  public CommercetoolsSyncAvailability getProductVersion(String productKey, String tenant) {
     Response<CommercetoolsSyncAvailability> response =
         backboneClient.getProductSyncAvailability(productKey, tenant).execute();
     retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
         response,
         BACKBONE_SERVICE,
         "Failed to fetch product version from backbone by key " + productKey);
-    if (response.body() != null && response.body().getAvailableCurrentVersion() != null) {
-      return response.body().getAvailableCurrentVersion();
-    }
-    return "";
+
+    return response.body();
   }
 }

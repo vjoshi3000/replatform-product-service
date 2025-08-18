@@ -26,12 +26,14 @@ import com.tradeprint.product.service.models.contentful.*;
 import com.tradeprint.product.service.utils.contentful.ContentfulQueryBuilder;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
@@ -1398,51 +1400,76 @@ public class ContentfulService {
       ContentfulProduct existing) {
     log.info("Updating product {} (version={}, key={})", entryId, productVersion, productKey);
 
-    // Get incoming attributes that are valid for sync
+    // 1) incoming attrs in commercetools order
     List<CommercetoolsProductAttribute> validIncomingAttrs =
         variant.getAttributes().stream().filter(attr -> isValidForSync(attr, isRuleBased)).toList();
 
-    // Create maps for easy lookup
-    Map<String, CommercetoolsProductAttribute> incomingAttrsByName =
-        validIncomingAttrs.stream()
-            .collect(Collectors.toMap(attr -> attr.getLabel().get("en"), Function.identity()));
-
-    Map<String, ContentfulProduct.ProductAttribute> existingAttrsByName =
-        existing.getAttributes().stream()
-            .collect(
-                Collectors.toMap(
-                    ContentfulProduct.ProductAttribute::getAttributeName, Function.identity()));
+    // Build a name -> incomingAttr map but preserve the commercetools order (LinkedHashMap)
+    Map<String, CommercetoolsProductAttribute> incomingAttrsByName = new LinkedHashMap<>();
+    for (CommercetoolsProductAttribute attr : validIncomingAttrs) {
+      String name = null;
+      if (attr.getLabel() != null) {
+        name = attr.getLabel().get("en");
+      }
+      if (name == null) {
+        log.warn(
+            "Skipping incoming attribute with no English label (tenant={}, productKey={})",
+            tenant,
+            productKey);
+        continue;
+      }
+      // keep first occurrence; log duplicates
+      if (incomingAttrsByName.putIfAbsent(name, attr) != null) {
+        log.warn(
+            "Duplicate incoming attribute label '{}' — ignoring later occurrence (tenant={}, productKey={})",
+            name,
+            tenant,
+            productKey);
+      }
+    }
 
     List<CMAResource> updatedAttributeLinks = new ArrayList<>();
+    Set<String> processedIncomingNames = new HashSet<>();
+    List<String> toDeleteIds = new ArrayList<>();
 
-    // Process each incoming attribute
-    for (String attrName : incomingAttrsByName.keySet()) {
+    // 1) Iterate existing Contentful attributes in their current order:
+    for (ContentfulProduct.ProductAttribute existingAttr : existing.getAttributes()) {
+      String attrName = existingAttr.getAttributeName();
       CommercetoolsProductAttribute incomingAttr = incomingAttrsByName.get(attrName);
-      ContentfulProduct.ProductAttribute existingAttr = existingAttrsByName.get(attrName);
 
-      if (existingAttr == null) {
-        // New attribute - create it
-        CMAEntry newAttrEntry = createNewAttribute(tenant, incomingAttr);
-        updatedAttributeLinks.add(createLink(newAttrEntry.getId()));
-      } else {
-        // Existing attribute - check if values changed
+      if (incomingAttr != null) {
+        // Attribute still exists in incoming -> maybe update values, preserve existing order
         if (hasValuesChanged(incomingAttr.getValue(), existingAttr.getAttributeValues())) {
-          // Values changed - update the attribute
           updateAttributeValues(
               tenant,
               existingAttr.getAttributeId(),
               incomingAttr.getValue(),
               existingAttr.getAttributeValues());
         }
-        // Always add to links (whether updated or not)
         updatedAttributeLinks.add(createLink(existingAttr.getAttributeId()));
+        processedIncomingNames.add(attrName);
+      } else {
+        // Attribute no longer present in commercetools -> schedule deletion
+        toDeleteIds.add(existingAttr.getAttributeId());
+        log.info(
+            "Scheduling deletion of Contentful attribute {} (name='{}') because it's not in commercetools",
+            existingAttr.getAttributeId(),
+            attrName);
       }
     }
 
-    // Delete attributes that are no longer needed
-    for (ContentfulProduct.ProductAttribute existingAttr : existing.getAttributes()) {
-      if (!incomingAttrsByName.containsKey(existingAttr.getAttributeName())) {
-        deleteEntry(tenant, existingAttr.getAttributeId());
+    // 2) Perform deletions after iteration
+    for (String deleteId : toDeleteIds) {
+      deleteEntry(tenant, deleteId);
+    }
+
+    // 3) Append new incoming attributes (in commercetools order) at the end
+    for (CommercetoolsProductAttribute incomingAttr : validIncomingAttrs) {
+      String name = incomingAttr.getLabel().get("en");
+      if (!processedIncomingNames.contains(name)) {
+        // new attribute -> create and append
+        CMAEntry newAttrEntry = createNewAttribute(tenant, incomingAttr);
+        updatedAttributeLinks.add(createLink(newAttrEntry.getId()));
       }
     }
 
@@ -1532,38 +1559,91 @@ public class ContentfulService {
       List<CommercetoolsProductAttributeValue> incomingValues,
       List<ContentfulProduct.ProductAttributeValue> existingValues) {
 
-    // Create lookup map for existing values
-    Map<String, String> existingValuesByName =
-        existingValues.stream()
-            .collect(
-                Collectors.toMap(
-                    ContentfulProduct.ProductAttributeValue::getAttributeValueName,
-                    ContentfulProduct.ProductAttributeValue::getAttributeValueId));
+    // defensive null -> empty lists
+    List<CommercetoolsProductAttributeValue> incoming =
+        incomingValues == null ? Collections.emptyList() : incomingValues;
+    List<ContentfulProduct.ProductAttributeValue> existing =
+        existingValues == null ? Collections.emptyList() : existingValues;
 
-    List<CMAResource> updatedValueLinks = new ArrayList<>();
-
-    // Process incoming values
-    for (CommercetoolsProductAttributeValue incomingValue : incomingValues) {
-      String valueName = getValueName(incomingValue);
-      if (valueName == null) continue;
-
-      String existingId = existingValuesByName.remove(valueName);
-      if (existingId != null) {
-        // Value exists - reuse it
-        updatedValueLinks.add(createLink(existingId));
-      } else {
-        // New value - create it
-        CMAEntry newValueEntry = new CMAEntry();
-        newValueEntry.setField("attributeValueName", LOCALE_EN_GB, valueName);
-        CMAEntry created = saveAndPublishNew(tenant, newValueEntry, ATTRIBUTE_VALUE_CONTENT_TYPE);
-        updatedValueLinks.add(createLink(created.getId()));
+    // Build incoming map in commercetools order. Keep first occurrence if duplicates.
+    Map<String, CommercetoolsProductAttributeValue> incomingByName = new LinkedHashMap<>();
+    for (CommercetoolsProductAttributeValue v : incoming) {
+      String name = getValueName(v);
+      if (name == null) {
+        log.warn(
+            "Skipping incoming attribute value with no name (tenant={}, attributeId={})",
+            tenant,
+            attributeId);
+        continue;
+      }
+      if (incomingByName.putIfAbsent(name, v) != null) {
+        log.warn(
+            "Duplicate incoming value name '{}' - ignoring later occurrence (tenant={}, attributeId={})",
+            name,
+            tenant,
+            attributeId);
       }
     }
 
-    // Delete values that are no longer needed
-    existingValuesByName.values().forEach(valueId -> deleteEntry(tenant, valueId));
+    List<CMAResource> updatedValueLinks = new ArrayList<>();
+    Set<String> processedIncomingNames = new HashSet<>();
+    List<String> toDeleteIds = new ArrayList<>();
 
-    // Update the attribute with new values
+    // 1) Iterate existing Contentful values in their stored order to preserve it
+    for (ContentfulProduct.ProductAttributeValue existingVal : existing) {
+      String existingName = existingVal.getAttributeValueName();
+      if (existingName == null) {
+        log.warn(
+            "Existing Contentful attribute value has null name (id={}) - skipping (tenant={})",
+            existingVal.getAttributeValueId(),
+            tenant);
+        continue;
+      }
+
+      if (incomingByName.containsKey(existingName)) {
+        // still present in incoming -> reuse and preserve order
+        updatedValueLinks.add(createLink(existingVal.getAttributeValueId()));
+        processedIncomingNames.add(existingName);
+      } else {
+        // no longer present -> schedule delete
+        toDeleteIds.add(existingVal.getAttributeValueId());
+      }
+    }
+
+    // 2) Delete removed values AFTER iteration (avoid mutating the list while iterating)
+    for (String deleteId : toDeleteIds) {
+      deleteEntry(tenant, deleteId);
+    }
+
+    // 3) Append new incoming values (in commercetools order) at the end
+    for (CommercetoolsProductAttributeValue incomingVal : incoming) {
+      String name = getValueName(incomingVal);
+      if (name == null) continue;
+      if (!processedIncomingNames.contains(name)) {
+        // create new Contentful value entry and append
+        CMAEntry newValueEntry = new CMAEntry();
+        newValueEntry.setField("attributeValueName", LOCALE_EN_GB, name);
+        CMAEntry created = null;
+        created = saveAndPublishNew(tenant, newValueEntry, ATTRIBUTE_VALUE_CONTENT_TYPE);
+        if (created != null && created.getId() != null) {
+          updatedValueLinks.add(createLink(created.getId()));
+          processedIncomingNames.add(name);
+          log.info(
+              "Created new attribute value '{}' -> id={} (tenant={})",
+              name,
+              created.getId(),
+              tenant);
+        } else {
+          log.error(
+              "Create returned null or missing id for '{}' (tenant={}, attributeId={})",
+              name,
+              tenant,
+              attributeId);
+        }
+      }
+    }
+
+    // 4) Update the attribute entry with the final ordered list of value links
     CMAEntry attrEntry = contentfulEntryService.fetchOne(tenant, attributeId);
     attrEntry.setField("attributeValues", LOCALE_EN_GB, updatedValueLinks);
     saveAndPublish(tenant, attrEntry);

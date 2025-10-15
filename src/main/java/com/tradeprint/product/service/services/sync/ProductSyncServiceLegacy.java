@@ -93,13 +93,14 @@ public class ProductSyncServiceLegacy {
 
     CommercetoolsSyncAvailability syncVersionDetails =
         backboneService.getProductVersion(productKey, tenant);
-    if (syncVersionDetails == null
-        || syncVersionDetails.getCurrent() == null
-        || syncVersionDetails.getCurrent().getPresentVersion() == null) {
-      throw new BusinessException(
-          ErrorCode.UNPROCESSABLE_ENTITY, "Product has missing sync version details");
+
+    String productVersion = "1"; // Default version
+
+    if (syncVersionDetails != null
+        && syncVersionDetails.getCurrent() != null
+        && syncVersionDetails.getCurrent().getPresentVersion() != null) {
+      productVersion = syncVersionDetails.getCurrent().getPresentVersion();
     }
-    String productVersion = syncVersionDetails.getCurrent().getPresentVersion();
 
     List<CommercetoolsProductVariant> variants =
         product.getMasterData().getCurrent().getAllVariants();

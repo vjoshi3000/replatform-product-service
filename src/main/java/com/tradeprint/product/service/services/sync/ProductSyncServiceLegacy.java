@@ -97,8 +97,8 @@ public class ProductSyncServiceLegacy {
     String productVersion = "1"; // Default version
 
     if (syncVersionDetails != null
-            && syncVersionDetails.getCurrent() != null
-            && syncVersionDetails.getCurrent().getPresentVersion() != null) {
+        && syncVersionDetails.getCurrent() != null
+        && syncVersionDetails.getCurrent().getPresentVersion() != null) {
       productVersion = syncVersionDetails.getCurrent().getPresentVersion();
     }
 

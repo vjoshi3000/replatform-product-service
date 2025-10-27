@@ -199,6 +199,53 @@ qa_deploy_product:
       - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME =~ /^feature/'
         when: manual
 
+.image_tag:
+  extends: .base_config
+  needs:
+    - job: create_docker_image
+  services:
+    - docker:dind
+  script:
+    - DOCKERTAG=${DOCKERTAG:-$(cat dockertag.txt)}
+    - aws ecr get-login-password --region eu-west-2 | docker login --username AWS --password-stdin $ECR_REGISTRY
+    # Try to pull "latest" image; if not found, skip tagging it as "previous"
+    - |
+      if docker pull $ECR_REGISTRY/$ECR_REPOSITORY:$CI_COMMIT_REF_NAME-product-latest-$APP_ENV; then
+        echo "✅ Found latest image. Tagging it as 'previous'..."
+        docker tag $ECR_REGISTRY/$ECR_REPOSITORY:$CI_COMMIT_REF_NAME-product-latest-$APP_ENV \
+                   $ECR_REGISTRY/$ECR_REPOSITORY:$CI_COMMIT_REF_NAME-product-previous-$APP_ENV
+        docker push $ECR_REGISTRY/$ECR_REPOSITORY:$CI_COMMIT_REF_NAME-product-previous-$APP_ENV
+      else
+        echo "⚠️ No existing 'latest' image found. Skipping 'previous' tagging."
+      fi
+
+    # Always pull the new tagged image and set it as "latest"
+    - docker pull $ECR_REGISTRY/$ECR_REPOSITORY:$CI_COMMIT_REF_NAME-product-$DOCKERTAG
+    - docker tag $ECR_REGISTRY/$ECR_REPOSITORY:$CI_COMMIT_REF_NAME-product-$DOCKERTAG $ECR_REGISTRY/$ECR_REPOSITORY:$CI_COMMIT_REF_NAME-product-latest-$APP_ENV
+    - docker push $ECR_REGISTRY/$ECR_REPOSITORY:$CI_COMMIT_REF_NAME-product-latest-$APP_ENV
+
+image_tag_qa:
+  stage: qa-deploy
+  image: registry.gitlab.com/tradeprint/replatform/one:docker-awscli-python
+  extends: .image_tag
+  needs:
+    - job: qa_deploy_product
+      artifacts: false
+    - job: create_docker_image
+      artifacts: true
+  variables:
+    APP_ENV: qa
+
+  rules:
+    # Automatically run when qa_deploy_product runs successfully in same pipeline
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == "main"'
+      when: on_success
+    - if: '$DOCKERTAG && $CI_COMMIT_REF_NAME == "main"'
+      when: on_success
+    - if: '$CI_PIPELINE_SOURCE == "main" && $CI_COMMIT_REF_NAME =~ /^feature/'
+      when: on_success
+
+
 # Deploy Stage Environment
 stage_deploy_product:
   stage: stage-deploy
@@ -224,6 +271,27 @@ stage_deploy_product:
       when: manual
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME =~ /^hotfix/'
       when: manual
+
+image_tag_stage:
+  stage: stage-deploy
+  image: registry.gitlab.com/tradeprint/replatform/one:docker-awscli-python
+  extends: .image_tag
+  needs:
+    - job: stage_deploy_product
+      artifacts: false
+    - job: create_docker_image
+      artifacts: true
+  variables:
+    APP_ENV: stage
+
+  rules:
+    # Automatically run when stage_deploy_product runs successfully in same pipeline
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == "main"'
+      when: on_success
+    - if: '$DOCKERTAG && $CI_COMMIT_REF_NAME == "main"'
+      when: on_success
+    - if: '$CI_PIPELINE_SOURCE == "main" && $CI_COMMIT_REF_NAME =~ /^feature/'
+      when: on_success
 
 # Rollback Stage Environment
 stage_rollback_product:
@@ -275,6 +343,27 @@ prod_deploy_product:
       when: manual
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME =~ /^hotfix/'
       when: manual
+
+image_tag_prod:
+  stage: prod-deploy
+  image: registry.gitlab.com/tradeprint/replatform/one:docker-awscli-python
+  extends: .image_tag
+  needs:
+    - job: prod_deploy_product
+      artifacts: false
+    - job: create_docker_image
+      artifacts: true
+  variables:
+    APP_ENV: prod
+
+  rules:
+    # Automatically run when prod_deploy_product runs successfully in same pipeline
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == "main"'
+      when: on_success
+    - if: '$DOCKERTAG && $CI_COMMIT_REF_NAME == "main"'
+      when: on_success
+    - if: '$CI_PIPELINE_SOURCE == "main" && $CI_COMMIT_REF_NAME =~ /^feature/'
+      when: on_success
 
 # Rollback Prod Environment
 prod_rollback_product:

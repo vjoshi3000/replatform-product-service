@@ -5,6 +5,19 @@ import static com.tradeprint.product.service.constant.ContentfulConstant.ATTRIBU
 import static com.tradeprint.product.service.constant.ContentfulConstant.LOCALE_EN_GB;
 import static com.tradeprint.product.service.constant.ContentfulConstant.PRODUCT_CONTENT_TYPE;
 import static com.tradeprint.product.service.constant.ContentfulConstant.PRODUCT_PAGE_CONTENT_TYPE;
+import static com.tradeprint.product.service.constant.PPAGConstants.AUDIENCE_FEMALE;
+import static com.tradeprint.product.service.constant.PPAGConstants.AUDIENCE_KIDS;
+import static com.tradeprint.product.service.constant.PPAGConstants.AUDIENCE_MALE;
+import static com.tradeprint.product.service.constant.PPAGConstants.AUDIENCE_UNISEX;
+import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_ATTRIBUTE_NAME;
+import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_ATTRIBUTE_TYPE;
+import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_AUDIENCE_ALIAS_FIELD;
+import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_AUDIENCE_ATTRIBUTES_FIELD;
+import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_AUDIENCE_NAME_FIELD;
+import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_GROUPED_ATTRIBUTE_CONTENT_TYPE;
+import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_KEYWORDS;
+import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_PREFIX;
+import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_SUFFIX;
 import static com.tradeprint.product.service.constant.ServiceNames.CONTENTFUL_SERVICE;
 
 import com.contentful.java.cda.CDAArray;
@@ -13,6 +26,7 @@ import com.contentful.java.cma.model.CMAEntry;
 import com.contentful.java.cma.model.CMALink;
 import com.contentful.java.cma.model.CMAResource;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.google.gson.internal.LinkedTreeMap;
 import com.tradeprint.product.service.clients.retrofit.ContentfulClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulGraphqlClient;
 import com.tradeprint.product.service.exceptions.BusinessException;
@@ -109,8 +123,6 @@ public class ContentfulService {
   }
 
   /**
-   * Fallback method for {@link #queryEntry(String, String)} in case all retries fail.
-   *
    * @param e the exception that caused the retry to fail
    * @param entryId the ID of the entry that was being queried
    * @param tenant the tenant for which the entry was being queried
@@ -1284,10 +1296,8 @@ public class ContentfulService {
         + "\", locale: \"en-GB\") { "
         + "displayName: name "
         + "path: alias "
-        + "image: searchableImage { url } "
         + "product { productKey } "
         + "seo { seoRobots seoDescription } "
-        + "description: searchableDescription { json } "
         + "callout: calloutBadgesCollection(limit: 1) { "
         + "items { name badgeText badgePromotionStartDate badgePromotionEndDate badgeColorVariant } "
         + "} "
@@ -1336,6 +1346,16 @@ public class ContentfulService {
         + "            attributeValueName\n"
         + "          }\n"
         + "        }\n"
+        + "        attributeGroupsCollection {\n"
+        + "attributeGroups :"
+        + "          items {\n"
+        + "            sys {\n"
+        + "              id\n"
+        + "            }\n"
+        + "        attributeAudienceId: sys { id }\n"
+        + "            audienceName\n"
+        + "          }\n"
+        + "        }"
         + "      }\n"
         + "    }\n"
         + "  }\n"
@@ -1371,14 +1391,26 @@ public class ContentfulService {
       boolean isRuleBased) {
 
     List<CMAResource> attributeLinks = new ArrayList<>();
+    List<CommercetoolsProductAttribute> ppagAttributes = new ArrayList<>();
 
     // For each backbone attribute, create an Attribute entry and its Value entries
     for (CommercetoolsProductAttribute attr : productVariant.getAttributes()) {
       if (!isValidForSync(attr, isRuleBased)) {
         continue;
       }
+
+      if (isPPAGAttribute(attr)) {
+        ppagAttributes.add(attr);
+        continue;
+      }
+
       CMAEntry attrEntry = createNewAttribute(tenant, attr);
       attributeLinks.add(new CMALink(attrEntry));
+    }
+
+    if (!ppagAttributes.isEmpty()) {
+      CMAEntry ppagEntry = createGroupedPPAGAttribute(tenant, ppagAttributes);
+      attributeLinks.add(new CMALink(ppagEntry));
     }
 
     // Create the Product entry
@@ -1404,9 +1436,21 @@ public class ContentfulService {
     List<CommercetoolsProductAttribute> validIncomingAttrs =
         variant.getAttributes().stream().filter(attr -> isValidForSync(attr, isRuleBased)).toList();
 
+    // 2) Separate PPAG vs normal attributes
+    List<CommercetoolsProductAttribute> ppagAttrs = new ArrayList<>();
+    List<CommercetoolsProductAttribute> normalAttrs = new ArrayList<>();
+    for (CommercetoolsProductAttribute attr : validIncomingAttrs) {
+      if (isPPAGAttribute(attr)) {
+        ppagAttrs.add(attr);
+      } else {
+        normalAttrs.add(attr);
+      }
+    }
+
+    // 3) Handle normal attributes
     // Build a name -> incomingAttr map but preserve the commercetools order (LinkedHashMap)
     Map<String, CommercetoolsProductAttribute> incomingAttrsByName = new LinkedHashMap<>();
-    for (CommercetoolsProductAttribute attr : validIncomingAttrs) {
+    for (CommercetoolsProductAttribute attr : normalAttrs) {
       String name = null;
       if (attr.getLabel() != null) {
         name = attr.getLabel().get("en");
@@ -1432,7 +1476,7 @@ public class ContentfulService {
     Set<String> processedIncomingNames = new HashSet<>();
     List<String> toDeleteIds = new ArrayList<>();
 
-    // 1) Iterate existing Contentful attributes in their current order:
+    // 1) Iterate existing Contentful attributes in their current order to sync normal ones:
     for (ContentfulProduct.ProductAttribute existingAttr : existing.getAttributes()) {
       String attrName = existingAttr.getAttributeName();
       CommercetoolsProductAttribute incomingAttr = incomingAttrsByName.get(attrName);
@@ -1450,11 +1494,13 @@ public class ContentfulService {
         processedIncomingNames.add(attrName);
       } else {
         // Attribute no longer present in commercetools -> schedule deletion
-        toDeleteIds.add(existingAttr.getAttributeId());
-        log.info(
-            "Scheduling deletion of Contentful attribute {} (name='{}') because it's not in commercetools",
-            existingAttr.getAttributeId(),
-            attrName);
+        if (!("PPAG Size".equals(existingAttr.getAttributeName()) && !ppagAttrs.isEmpty())) {
+          toDeleteIds.add(existingAttr.getAttributeId());
+          log.info(
+              "Scheduling deletion of Contentful attribute {} (name='{}') because it's not in commercetools",
+              existingAttr.getAttributeId(),
+              attrName);
+        }
       }
     }
 
@@ -1464,7 +1510,7 @@ public class ContentfulService {
     }
 
     // 3) Append new incoming attributes (in commercetools order) at the end
-    for (CommercetoolsProductAttribute incomingAttr : validIncomingAttrs) {
+    for (CommercetoolsProductAttribute incomingAttr : normalAttrs) {
       String name = incomingAttr.getLabel().get("en");
       if (!processedIncomingNames.contains(name)) {
         // new attribute -> create and append
@@ -1473,12 +1519,176 @@ public class ContentfulService {
       }
     }
 
+    //  Handle PPAG attributes (grouped logic)
+    if (!ppagAttrs.isEmpty()) {
+      handlePPAGAttributes(ppagAttrs, tenant, existing, updatedAttributeLinks);
+    }
+
     // Update product with new attribute links
     // Patch product fields
     CMAEntry productEntry = contentfulEntryService.fetchOne(tenant, entryId);
     populateProductFields(
         productEntry, productKey, productName, productVersion, variant, updatedAttributeLinks);
     saveAndPublish(tenant, productEntry);
+  }
+
+  private void handlePPAGAttributes(
+      List<CommercetoolsProductAttribute> ppagAttrs,
+      String tenant,
+      ContentfulProduct existing,
+      List<CMAResource> updatedAttributeLinks) {
+
+    // Group incoming PPAG attrs by audience
+    Map<String, List<CommercetoolsProductAttribute>> groupedByAudience =
+        ppagAttrs.stream().collect(Collectors.groupingBy(attr -> getAudienceType(attr.getName())));
+
+    // Check if PPAG entry exists already in Contentful
+    Optional<ContentfulProduct.ProductAttribute> existingPPAGOpt =
+        existing.getAttributes().stream()
+            .filter(
+                attr ->
+                    attr.getAttributeName() != null
+                        && attr.getAttributeName().startsWith(PPAG_ATTRIBUTE_NAME))
+            .findFirst();
+
+    if (existingPPAGOpt.isEmpty()) {
+      // no PPAG entry yet -> create everything from scratch
+      CMAEntry ppagEntry = createGroupedPPAGAttribute(tenant, ppagAttrs);
+      updatedAttributeLinks.add(createLink(ppagEntry.getId()));
+      return;
+    }
+
+    // Otherwise, update existing
+    ContentfulProduct.ProductAttribute ppagEntry = existingPPAGOpt.get();
+    List<ContentfulProduct.AttributeGroup> existingGroups = ppagEntry.getAttributeGroups();
+    Map<String, ContentfulProduct.AttributeGroup> existingGroupsByAudience =
+        existingGroups.stream()
+            .collect(Collectors.toMap(ContentfulProduct.AttributeGroup::getAudienceName, g -> g));
+
+    List<CMAResource> updatedGroupsLinks = new ArrayList<>();
+
+    // Update or create audiences
+    for (Map.Entry<String, List<CommercetoolsProductAttribute>> entry :
+        groupedByAudience.entrySet()) {
+      String audience = entry.getKey();
+      List<CommercetoolsProductAttribute> incomingAttrs = entry.getValue();
+
+      if (existingGroupsByAudience.containsKey(audience)) {
+        // Audience already exists → sync attributes
+        ContentfulProduct.AttributeGroup existingGroup = existingGroupsByAudience.get(audience);
+        syncAudienceAttributes(tenant, existingGroup, incomingAttrs);
+        updatedGroupsLinks.add(createLink(existingGroup.getAttributeAudienceId()));
+      } else {
+        // New audience → create it
+        CMAEntry newGroup = createGroupedAudience(tenant, audience, incomingAttrs);
+        updatedGroupsLinks.add(createLink(newGroup.getId()));
+      }
+    }
+
+    // Delete audiences removed from Commercetools
+    for (ContentfulProduct.AttributeGroup oldGroup : existingGroups) {
+      if (!groupedByAudience.containsKey(oldGroup.getAudienceName())) {
+        deleteEntry(tenant, oldGroup.getAttributeAudienceId());
+        log.info(
+            "Deleted audience '{}' from PPAG since it's no longer in commercetools",
+            oldGroup.getAudienceName());
+      }
+    }
+
+    // Update the PPAG Size entry with new audience links
+    CMAEntry ppagCmaEntry = contentfulEntryService.fetchOne(tenant, ppagEntry.getAttributeId());
+    ppagCmaEntry.setField("attributeGroups", LOCALE_EN_GB, updatedGroupsLinks);
+    saveAndPublish(tenant, ppagCmaEntry);
+
+    updatedAttributeLinks.add(createLink(ppagCmaEntry.getId()));
+  }
+
+  private CMAEntry createGroupedAudience(
+      String tenant, String audience, List<CommercetoolsProductAttribute> attrs) {
+
+    List<CMAResource> attributeRefs = new ArrayList<>();
+    for (CommercetoolsProductAttribute attr : attrs) {
+      CMAEntry newAttr = createNewAttribute(tenant, attr);
+      attributeRefs.add(createLink(newAttr.getId()));
+    }
+
+    CMAEntry groupEntry = new CMAEntry();
+    groupEntry.setField(PPAG_AUDIENCE_NAME_FIELD, LOCALE_EN_GB, audience);
+    groupEntry.setField(PPAG_AUDIENCE_ALIAS_FIELD, LOCALE_EN_GB, audience);
+    groupEntry.setField(PPAG_AUDIENCE_ATTRIBUTES_FIELD, LOCALE_EN_GB, attributeRefs);
+
+    return saveAndPublishNew(tenant, groupEntry, PPAG_GROUPED_ATTRIBUTE_CONTENT_TYPE);
+  }
+
+  private void syncAudienceAttributes(
+      String tenant,
+      ContentfulProduct.AttributeGroup existingGroup,
+      List<CommercetoolsProductAttribute> incomingAttrs) {
+
+    CMAEntry groupEntry =
+        contentfulEntryService.fetchOne(tenant, existingGroup.getAttributeAudienceId());
+
+    // Extract current attribute links (preserve this order)
+    List<LinkedTreeMap<String, Object>> attrLinks =
+        (List<LinkedTreeMap<String, Object>>)
+            groupEntry.getField(PPAG_AUDIENCE_ATTRIBUTES_FIELD, LOCALE_EN_GB);
+
+    Map<String, String> existingAttrIdsByName = new LinkedHashMap<>();
+
+    if (attrLinks != null) {
+      for (LinkedTreeMap<String, Object> link : attrLinks) {
+        Map<String, Object> sys = (Map<String, Object>) link.get("sys");
+        if (sys != null && "Entry".equals(sys.get("linkType"))) {
+          String attrId = (String) sys.get("id");
+
+          CMAEntry attrEntry = contentfulEntryService.fetchOne(tenant, attrId);
+          String attrName = (String) attrEntry.getField("attributeName", LOCALE_EN_GB);
+
+          if (attrName != null) {
+            existingAttrIdsByName.put(attrName, attrId);
+          }
+        }
+      }
+    }
+
+    // Step 2: Determine which attributes to keep (same order as Contentful)
+    List<CMAResource> updatedAttributeLinks = new ArrayList<>();
+
+    for (Map.Entry<String, String> existing : existingAttrIdsByName.entrySet()) {
+      String existingName = existing.getKey();
+      boolean stillExists =
+          incomingAttrs.stream().anyMatch(a -> a.getLabel().get("en").equals(existingName));
+
+      if (stillExists) {
+        updatedAttributeLinks.add(createLink(existing.getValue()));
+      } else {
+        deleteEntry(tenant, existing.getValue());
+        log.info(
+            "Deleted attribute '{}' (id={}) from audience '{}'",
+            existingName,
+            existing.getValue(),
+            existingGroup.getAudienceName());
+      }
+    }
+
+    // Step 3: Add new attributes at the end (only ones not already present)
+    Set<String> existingNames = existingAttrIdsByName.keySet();
+    for (CommercetoolsProductAttribute attr : incomingAttrs) {
+      String name = attr.getLabel().get("en");
+
+      if (!existingNames.contains(name)) {
+        CMAEntry newAttr = createNewAttribute(tenant, attr);
+        updatedAttributeLinks.add(createLink(newAttr.getId()));
+        log.info(
+            "Added new attribute '{}' at the end of audience '{}'",
+            name,
+            existingGroup.getAudienceName());
+      }
+    }
+
+    // Step 4: Update the groupedAudience entry in Contentful
+    groupEntry.setField(PPAG_AUDIENCE_ATTRIBUTES_FIELD, LOCALE_EN_GB, updatedAttributeLinks);
+    saveAndPublish(tenant, groupEntry);
   }
 
   public void deleteProduct(String productId, String tenant) {
@@ -1551,6 +1761,34 @@ public class ContentfulService {
     }
 
     return saveAndPublishNew(tenant, attrEntry, ATTRIBUTE_CONTENT_TYPE);
+  }
+
+  private CMAEntry createGroupedPPAGAttribute(
+      String tenant, List<CommercetoolsProductAttribute> ppagAttributes) {
+
+    Map<String, List<CommercetoolsProductAttribute>> groupedByAudience =
+        ppagAttributes.stream()
+            .collect(Collectors.groupingBy(attr -> getAudienceType(attr.getName())));
+
+    List<CMAResource> attributeGroupRefs = new ArrayList<>();
+
+    for (Map.Entry<String, List<CommercetoolsProductAttribute>> entry :
+        groupedByAudience.entrySet()) {
+      String audience = entry.getKey();
+      List<CommercetoolsProductAttribute> audienceAttrs = entry.getValue();
+
+      CMAEntry groupedAttrEntry = createGroupedAudience(tenant, audience, audienceAttrs);
+
+      attributeGroupRefs.add(new CMALink(groupedAttrEntry));
+    }
+
+    CMAEntry ppagAttrEntry = new CMAEntry();
+    ppagAttrEntry.setField("attributeName", LOCALE_EN_GB, PPAG_ATTRIBUTE_NAME);
+    ppagAttrEntry.setField("attributeCategory", LOCALE_EN_GB, PPAG_ATTRIBUTE_TYPE);
+    ppagAttrEntry.setField("shouldConstructGroupedRequests", LOCALE_EN_GB, true);
+    ppagAttrEntry.setField("attributeGroups", LOCALE_EN_GB, attributeGroupRefs);
+
+    return saveAndPublishNew(tenant, ppagAttrEntry, ATTRIBUTE_CONTENT_TYPE);
   }
 
   private void updateAttributeValues(
@@ -1720,6 +1958,51 @@ public class ContentfulService {
       return true;
     }
     return name != null && name.endsWith("___LOR");
+  }
+
+  /**
+   * Determines if the given attribute qualifies as a PPAG attribute. PPAG attributes: - Start with
+   * "Quantity_" - End with "___LOR" - Contain one of: "age", "size", "male", "female"
+   */
+  private boolean isPPAGAttribute(CommercetoolsProductAttribute attribute) {
+    if (attribute == null || attribute.getName() == null) {
+      return false;
+    }
+
+    String nameLower = attribute.getName().toLowerCase();
+    boolean hasRequiredPattern =
+        nameLower.startsWith(PPAG_PREFIX) && nameLower.endsWith(PPAG_SUFFIX);
+    boolean hasPPAGKeyword = PPAG_KEYWORDS.stream().anyMatch(nameLower::contains);
+
+    return hasRequiredPattern && hasPPAGKeyword;
+  }
+
+  /**
+   * Determines the audience type for a PPAG attribute. - "Kids" if the attribute name includes
+   * "age" or "kids" - "Male" if it includes "male" (and not "female") - "Female" if it includes
+   * "female" - "Unisex" if it includes "size" or does not match any of the above
+   */
+  private String getAudienceType(String attributeName) {
+    if (attributeName == null || attributeName.isBlank()) {
+      return AUDIENCE_UNISEX;
+    }
+
+    String nameLower = attributeName.toLowerCase();
+
+    if (nameLower.contains("age") || nameLower.contains("kids")) {
+      return AUDIENCE_KIDS;
+    }
+    if (nameLower.contains("female")) {
+      return AUDIENCE_FEMALE;
+    }
+    if (nameLower.contains("male")) {
+      return AUDIENCE_MALE;
+    }
+    if (nameLower.contains("size")) {
+      return AUDIENCE_UNISEX;
+    }
+
+    return AUDIENCE_UNISEX;
   }
 
   private CMAEntry saveAndPublishNew(String tenant, CMAEntry entry, String contentType) {

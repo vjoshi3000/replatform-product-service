@@ -72,6 +72,30 @@ public class ContentfulProductDeserializer extends JsonDeserializer<ContentfulPr
         }
 
         attribute.setAttributeValues(values);
+
+        List<ContentfulProduct.AttributeGroup> groups = new ArrayList<>();
+        JsonNode groupsCollection =
+            attrNode.path("attributeGroupsCollection").path("attributeGroups");
+
+        if (groupsCollection.isArray()) {
+          for (JsonNode groupNode : groupsCollection) {
+            if (groupNode.isNull()) continue;
+
+            JsonNode gSys = groupNode.path("sys");
+            String audienceId = gSys.path("id").asText(null);
+            String audienceName = groupNode.path("audienceName").asText(null);
+
+            if (audienceId == null && audienceName == null) continue;
+
+            ContentfulProduct.AttributeGroup group = new ContentfulProduct.AttributeGroup();
+            group.setAttributeAudienceId(audienceId);
+            group.setAudienceName(audienceName);
+
+            groups.add(group);
+          }
+        }
+        attribute.setAttributeGroups(groups);
+
         attributes.add(attribute);
       }
     }

@@ -71,6 +71,7 @@ dependencies {
 
 	// Aws dependency
 	implementation "software.amazon.awssdk:secretsmanager:${versions.secretsmanager}"
+	implementation "software.amazon.awssdk:sts:${versions.secretsmanager}"
 
 	// Lombok
 	compileOnly "org.projectlombok:lombok"

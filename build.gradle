@@ -70,8 +70,9 @@ dependencies {
 	implementation "io.cimpress.oauth:spring-security-autoconfigure:${versions.cimpress_authentication}"
 
 	// Aws dependency
-	implementation "software.amazon.awssdk:secretsmanager:${versions.secretsmanager}"
-	implementation "software.amazon.awssdk:sts:${versions.secretsmanager}"
+	implementation platform("software.amazon.awssdk:bom:2.26.21")
+	implementation "software.amazon.awssdk:secretsmanager"
+	implementation "software.amazon.awssdk:sts"
 
 	// Lombok
 	compileOnly "org.projectlombok:lombok"

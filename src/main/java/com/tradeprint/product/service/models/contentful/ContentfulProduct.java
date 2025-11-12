@@ -25,6 +25,7 @@ public class ContentfulProduct {
     private String attributeName;
     private String attributeId;
     private List<ProductAttributeValue> attributeValues;
+    private List<AttributeGroup> attributeGroups;
 
     public List<String> getAttributeValueNames() {
       if (attributeValues == null) {
@@ -34,6 +35,13 @@ public class ContentfulProduct {
           .map(ProductAttributeValue::getAttributeValueName)
           .collect(Collectors.toList());
     }
+  }
+
+  @Getter
+  @Setter
+  public static class AttributeGroup {
+    private String attributeAudienceId;
+    private String audienceName;
   }
 
   @Getter

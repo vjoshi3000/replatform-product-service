@@ -12,7 +12,8 @@ public final class PPAGConstants {
   public static final String PPAG_PREFIX = "quantity_";
   public static final String PPAG_SUFFIX = "___lor";
   public static final String PPAG_ATTRIBUTE_NAME = "PPAG Size";
-  public static final String PPAG_ATTRIBUTE_TYPE = "LOR";
+  public static final String PPAG_ATTRIBUTE_CATEGORY = "LOR";
+  public static final String PPAG_ATTRIBUTE_TYPE = "Attributes Group";
   public static final String PPAG_GROUPED_ATTRIBUTE_CONTENT_TYPE = "groupedAttributes";
   public static final String PPAG_AUDIENCE_NAME_FIELD = "audienceName";
   public static final String PPAG_AUDIENCE_ALIAS_FIELD = "alias";

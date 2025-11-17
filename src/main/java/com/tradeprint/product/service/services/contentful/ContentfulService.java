@@ -9,6 +9,7 @@ import static com.tradeprint.product.service.constant.PPAGConstants.AUDIENCE_FEM
 import static com.tradeprint.product.service.constant.PPAGConstants.AUDIENCE_KIDS;
 import static com.tradeprint.product.service.constant.PPAGConstants.AUDIENCE_MALE;
 import static com.tradeprint.product.service.constant.PPAGConstants.AUDIENCE_UNISEX;
+import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_ATTRIBUTE_CATEGORY;
 import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_ATTRIBUTE_NAME;
 import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_ATTRIBUTE_TYPE;
 import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_AUDIENCE_ALIAS_FIELD;
@@ -1754,7 +1755,10 @@ public class ContentfulService {
     CMAEntry attrEntry = new CMAEntry();
     attrEntry.setField("attributeName", LOCALE_EN_GB, attribute.getLabel().get("en"));
     attrEntry.setField("attributeCategory", LOCALE_EN_GB, getAttributeType(attribute.getName()));
-
+    if (isPPAGAttribute(attribute)) {
+      attrEntry.setField("attributeType", LOCALE_EN_GB, "Input Box");
+      attrEntry.setField("defaultSelection", LOCALE_EN_GB, 0);
+    }
     List<CMAResource> valueLinks = createAttributeValues(tenant, attribute.getValue());
     if (!valueLinks.isEmpty()) {
       attrEntry.setField("attributeValues", LOCALE_EN_GB, valueLinks);
@@ -1784,8 +1788,9 @@ public class ContentfulService {
 
     CMAEntry ppagAttrEntry = new CMAEntry();
     ppagAttrEntry.setField("attributeName", LOCALE_EN_GB, PPAG_ATTRIBUTE_NAME);
-    ppagAttrEntry.setField("attributeCategory", LOCALE_EN_GB, PPAG_ATTRIBUTE_TYPE);
-    ppagAttrEntry.setField("shouldConstructGroupedRequests", LOCALE_EN_GB, true);
+    ppagAttrEntry.setField("attributeCategory", LOCALE_EN_GB, PPAG_ATTRIBUTE_CATEGORY);
+    ppagAttrEntry.setField("attributeType", LOCALE_EN_GB, PPAG_ATTRIBUTE_TYPE);
+    ppagAttrEntry.setField("shouldGroupAttributeValues", LOCALE_EN_GB, true);
     ppagAttrEntry.setField("attributeGroups", LOCALE_EN_GB, attributeGroupRefs);
 
     return saveAndPublishNew(tenant, ppagAttrEntry, ATTRIBUTE_CONTENT_TYPE);

@@ -14,7 +14,7 @@ ext {
 	versions = [
 			retrofit: "2.9.0",
 			okhttp3: "4.12.0",
-			springdoc_openapi_ui: "2.6.0",
+			springdoc_openapi_ui: "2.8.14",
 			cimpress_authentication : "2.0.0",
 			cache2k: "1.6.0.Final",
 			javax_validation: "2.0.1.Final",

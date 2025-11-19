@@ -1,0 +1,11 @@
+cimpress:
+  oauth:
+    security:
+      clientDetails:
+        clientId: w
+        clientSecret: w
+
+customer:
+  base-url: http://stage-backend-customer-service.backend/
+cart:
+  base-url: http://stage-backend-cart-service.backend/

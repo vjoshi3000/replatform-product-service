@@ -1,0 +1,11 @@
+cimpress:
+  oauth:
+    security:
+      clientDetails:
+        clientId: w
+        clientSecret: w
+
+customer:
+  base-url: https://customer.replatform.tradeprint.co.uk/
+cart:
+  base-url: https://cart.replatform.tradeprint.co.uk/

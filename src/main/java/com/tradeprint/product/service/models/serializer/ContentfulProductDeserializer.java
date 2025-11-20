@@ -17,7 +17,6 @@ public class ContentfulProductDeserializer extends JsonDeserializer<ContentfulPr
     JsonNode root = jp.getCodec().readTree(jp);
     JsonNode productNode = root.path("data").path("product");
 
-
     if (productNode.isMissingNode() || productNode.isNull() || productNode.isEmpty()) {
       productNode = root;
     }

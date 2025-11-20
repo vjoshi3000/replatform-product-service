@@ -8,6 +8,8 @@ public interface IndexingService {
 
   void addIndexAsync(AddIndexRequest request, String tenant);
 
+  void processIndexQueue(String tenant, String environment);
+
   IndexServiceResponse removeIndex(RemoveIndexRequest request, String tenant);
 
   IndexServiceResponse reindexAll(String tenant);

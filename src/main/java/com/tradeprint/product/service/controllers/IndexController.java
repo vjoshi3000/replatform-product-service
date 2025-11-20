@@ -5,6 +5,7 @@ import com.tradeprint.product.service.models.index.request.RemoveIndexRequest;
 import com.tradeprint.product.service.models.index.response.IndexServiceResponse;
 import com.tradeprint.product.service.services.indexing.IndexingService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -33,14 +34,14 @@ public class IndexController {
   private final IndexingService indexingService;
 
   @Operation(
-      summary = "Endpoint to index product page in Algolia.",
+      summary = "Index a Product Page in Algolia",
       description =
-          "This API handles indexing in case publish event is triggred on contentful product Page")
+          "Triggers indexing of a Product Page in Algolia. This is invoked when the product page is published or when any related data changes — such as attribute values, searchable flag changes, or other updates affecting search indexing.")
   @ApiResponses(
       value = {
         @ApiResponse(
-            responseCode = "200",
-            description = "Index Added",
+            responseCode = "202",
+            description = "Request accepted for asynchronous processing",
             content = @Content(schema = @Schema(implementation = IndexServiceResponse.class))),
         @ApiResponse(
             responseCode = "400",
@@ -54,29 +55,38 @@ public class IndexController {
   @PostMapping("/index")
   @SecurityRequirement(name = "BASIC_AUTH")
   public ResponseEntity<IndexServiceResponse> addIndexToAlgolia(
-      @PathVariable String tenant, @RequestBody @Valid AddIndexRequest addIndexRequest) {
+      @Parameter(
+              description = "Tenant identifier",
+              schema = @Schema(allowableValues = {"tradeprint-dev", "tradeprint-prod"}))
+          @PathVariable
+          String tenant,
+      @RequestBody @Valid AddIndexRequest addIndexRequest) {
 
     log.info(
-        "Processing Algolia index for objectId: {} with searchable set to: {}",
+        "Processing Algolia index request for objectId={} | contentType={} | environment={}",
         addIndexRequest.getObjectId(),
-        addIndexRequest.getSearchable());
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(indexingService.addIndex(addIndexRequest, tenant));
+        addIndexRequest.getContentType(),
+        addIndexRequest.getEnvironment());
+
+    indexingService.addIndexAsync(addIndexRequest, tenant);
+
+    return ResponseEntity.status(HttpStatus.ACCEPTED)
+        .body(
+            IndexServiceResponse.builder()
+                .message("Request accepted. Will be processed in 2 minutes.")
+                .build());
   }
 
   @Operation(
-      summary = "Remove Index from Algolia",
+      summary = "Remove a Product Page Index from Algolia",
       description =
-          "This API handles indexing in case unpublish and delete event is triggred on contentful product Page")
+          "Removes the Algolia index for a Product Page when it is unpublished, deleted, or when related data updates require the entry to be removed.")
   @ApiResponses(
       value = {
         @ApiResponse(
-            responseCode = "201",
-            description = "Index Removed",
-            content =
-                @Content(
-                    mediaType = "application/json",
-                    schema = @Schema(implementation = IndexServiceResponse.class))),
+            responseCode = "200",
+            description = "Index removed successfully",
+            content = @Content(schema = @Schema(implementation = IndexServiceResponse.class))),
         @ApiResponse(
             responseCode = "400",
             description = "Invalid input",
@@ -89,9 +99,44 @@ public class IndexController {
   @DeleteMapping("/index")
   @SecurityRequirement(name = "BASIC_AUTH")
   public ResponseEntity<IndexServiceResponse> removeIndexFromAlgolia(
-      @PathVariable String tenant, @RequestBody @Valid RemoveIndexRequest removeIndexRequest) {
+      @Parameter(
+              description = "Tenant identifier",
+              schema = @Schema(allowableValues = {"tradeprint-dev", "tradeprint-prod"}))
+          @PathVariable
+          String tenant,
+      @RequestBody @Valid RemoveIndexRequest removeIndexRequest) {
     log.info("Removing index from Algolia for objectId: {}", removeIndexRequest.getObjectId());
     return ResponseEntity.status(HttpStatus.OK)
         .body(indexingService.removeIndex(removeIndexRequest, tenant));
+  }
+
+  @Operation(
+      summary = "Reindex All Product Pages",
+      description =
+          "Triggers a full reindex of all Product Pages from Contentful into Algolia. This should be used after major schema changes, attribute updates, or when rebuilding the complete search index.")
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "202",
+            description = "Reindexing started",
+            content = @Content(schema = @Schema(implementation = IndexServiceResponse.class))),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Server error",
+            content = @Content(mediaType = "application/json"))
+      })
+  @PostMapping("/reindex-all")
+  @SecurityRequirement(name = "BASIC_AUTH")
+  public ResponseEntity<IndexServiceResponse> reindexAllProductPages(
+      @Parameter(
+              description = "Tenant identifier",
+              schema = @Schema(allowableValues = {"tradeprint-dev", "tradeprint-prod"}))
+          @PathVariable
+          String tenant) {
+    log.info("Starting full reindex for tenant {}", tenant);
+
+    IndexServiceResponse response = indexingService.reindexAll(tenant);
+
+    return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
   }
 }

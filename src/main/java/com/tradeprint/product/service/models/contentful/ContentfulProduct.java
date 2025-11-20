@@ -23,6 +23,7 @@ public class ContentfulProduct {
   @Setter
   public static class ProductAttribute {
     private String attributeName;
+    private String attributeAlias;
     private String attributeId;
     private List<ProductAttributeValue> attributeValues;
     private List<AttributeGroup> attributeGroups;
@@ -48,6 +49,7 @@ public class ContentfulProduct {
   @Setter
   public static class ProductAttributeValue {
     private String attributeValueName;
+    private String attributeValueAlias;
     private String attributeValueId;
   }
 }

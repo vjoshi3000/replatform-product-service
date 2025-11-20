@@ -20,8 +20,9 @@ public class AlgoliaProductRecord {
   private String imageLink;
   private String description;
   private List<String> categories;
-  private Map<String, String> attributes;
+  private List<Map<String, List<String>>> attributes;
   private CalloutBadge calloutBadge;
   private String productKey;
+  private String alias;
   private String displayName;
 }

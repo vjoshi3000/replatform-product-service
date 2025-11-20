@@ -20,6 +20,7 @@ import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_KEYWORD
 import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_PREFIX;
 import static com.tradeprint.product.service.constant.PPAGConstants.PPAG_SUFFIX;
 import static com.tradeprint.product.service.constant.ServiceNames.CONTENTFUL_SERVICE;
+import static com.tradeprint.product.service.enums.ContentfulContentType.PRODUCT;
 
 import com.contentful.java.cda.CDAArray;
 import com.contentful.java.cda.CDAEntry;
@@ -859,7 +860,7 @@ public class ContentfulService {
   public ContentfulProductEntry getProductByProductKey(String productKey, String tenant) {
     Map<String, Object> queryParams =
         new ContentfulQueryBuilder()
-            .contentType("product")
+            .contentType(PRODUCT.getValue())
             .filterByField("productKey", productKey)
             .orderBy("productVersion", true) // Descending order
             .limit(1)
@@ -955,7 +956,7 @@ public class ContentfulService {
   public List<ContentfulProductEntry> getAllProductsByProductKey(String productKey, String tenant) {
     Map<String, Object> queryParams =
         new ContentfulQueryBuilder()
-            .contentType("product")
+            .contentType(PRODUCT.getValue())
             .filterByField("productKey", productKey)
             .build();
 
@@ -1046,7 +1047,7 @@ public class ContentfulService {
   public ContentfulProductEntry getProductByVariantKey(String variantKey, String tenant) {
     Map<String, Object> queryParams =
         new ContentfulQueryBuilder()
-            .contentType("product")
+            .contentType(PRODUCT.getValue())
             .filterByField("variantKey", variantKey)
             .orderBy("productVersion", true) // Descending order
             .limit(1)
@@ -1292,18 +1293,52 @@ public class ContentfulService {
    * @return a String containing the GraphQL query
    */
   private String buildProductPageQuery(String entryId) {
-    return "query { ProductPage: productPage(id: \""
+    return "query {\n"
+        + "  ProductPage: productPage(id: \""
         + entryId
-        + "\", locale: \"en-GB\") { "
-        + "displayName: name "
-        + "path: alias "
-        + "product { productKey } "
+        + "\", locale: \"en-GB\") {\n"
+        + "    displayName: name\n"
+        + "  searchable: enableSearch\n"
         + "seo { seoRobots seoDescription } "
-        + "callout: calloutBadgesCollection(limit: 1) { "
-        + "items { name badgeText badgePromotionStartDate badgePromotionEndDate badgeColorVariant } "
-        + "} "
-        + "} "
-        + "}";
+        + "    product {\n"
+        + "      productKey\n"
+        + "      attributesCollection {\n"
+        + "        attribute: items{\n"
+        + "    sys { id }\n"
+        + "    attributeId: sys { id }\n"
+        + "          attributeName\n"
+        + "          attributeAlias\n"
+        + "          attributeValuesCollection {\n"
+        + "            attributeValue : items{\n"
+        + "        sys { id }\n"
+        + "        attributeValueId: sys { id }\n"
+        + "              attributeValueName\n"
+        + "              attributeValueAlias\n"
+        + "            }\n"
+        + "          }\n"
+        + "        }\n"
+        + "      }\n"
+        + "    }\n"
+        + "    searchableContent {\n"
+        + "      searchableImage {\n"
+        + "        url\n"
+        + "      }\n"
+        + "      path : slug\n"
+        + "      searchableAlias\n"
+        + "      searchableDescription\n"
+        + "      {json}\n"
+        + "      callout: calloutBadgesCollection(limit: 1) {\n"
+        + "        items {\n"
+        + "          name\n"
+        + "          badgeText\n"
+        + "          badgePromotionStartDate\n"
+        + "          badgePromotionEndDate\n"
+        + "          badgeColorVariant\n"
+        + "        }\n"
+        + "      }\n"
+        + "    }\n"
+        + "  }\n"
+        + "}\n";
   }
 
   /**
@@ -2057,5 +2092,97 @@ public class ContentfulService {
       contentfulEntryService.update(tenant, draftPage);
       log.info("Removed reference to product {} from productPage {}", productId, page.id());
     }
+  }
+
+  public String getProductPageIdFromSeo(String seoId, String tenant) {
+    log.debug("Finding productPage that references SEO: {}", seoId);
+
+    CDAArray productPages =
+        contentfulEntryService.fetchAll("productPage", "seo.sys.id", seoId, tenant);
+
+    if (productPages.items().isEmpty()) {
+      log.warn("No productPage found for SEO: {}", seoId);
+      return null;
+    }
+
+    String productPageId = productPages.items().get(0).id();
+    log.debug("Found productPage {} for SEO {}", productPageId, seoId);
+    return productPageId;
+  }
+
+  public String getProductPageIdFromSearchableContent(String searchableContentId, String tenant) {
+
+    log.debug("Finding productPage that references searchableContent: {}", searchableContentId);
+
+    CDAArray productPages =
+        contentfulEntryService.fetchAll(
+            "productPage", "searchableContent.sys.id", searchableContentId, tenant);
+
+    if (productPages.items().isEmpty()) {
+      log.warn("No productPage found for searchableContent: {}", searchableContentId);
+      return null;
+    }
+
+    String productPageId = productPages.items().get(0).id();
+    log.debug("Found productPage {} for searchableContent {}", productPageId, searchableContentId);
+    return productPageId;
+  }
+
+  public String getProductPageIdFromProduct(String productId, String tenant) {
+
+    log.debug("Finding productPage that references product: {}", productId);
+
+    CDAArray productPages =
+        contentfulEntryService.fetchAll("productPage", "product.sys.id", productId, tenant);
+
+    if (productPages.items().isEmpty()) {
+      log.warn("No productPage found for product: {}", productId);
+      return null;
+    }
+
+    String productPageId = productPages.items().get(0).id();
+    log.debug("Found productPage {} for product {}", productPageId, productId);
+    return productPageId;
+  }
+
+  public String getProductPageIdFromAttribute(String attributeId, String tenant) {
+
+    log.debug("Finding product that contains attribute: {}", attributeId);
+
+    // Step 1: Find product containing this attribute
+    CDAArray products =
+        contentfulEntryService.fetchAll("product", "attributes.sys.id", attributeId, tenant);
+
+    if (products.items().isEmpty()) {
+      log.warn("No product found containing attribute: {}", attributeId);
+      return null;
+    }
+
+    String productId = products.items().get(0).id();
+    log.debug("Found product {} containing attribute {}", productId, attributeId);
+
+    // Step 2: Find productPage containing this product
+    return getProductPageIdFromProduct(productId, tenant);
+  }
+
+  public String getProductPageIdFromAttributeValue(String attributeValueId, String tenant) {
+
+    log.debug("Finding parent attribute for attributeValue: {}", attributeValueId);
+
+    // search for attribute that contains this attributeValue
+    CDAArray attributes =
+        contentfulEntryService.fetchAll(
+            "attribute", "attributeValues.sys.id", attributeValueId, tenant);
+
+    if (attributes.items().isEmpty()) {
+      log.error("No attribute found containing attributeValue: {}", attributeValueId);
+      return null;
+    }
+
+    String attributeId = attributes.items().get(0).id();
+    log.debug("Found parent attribute {} for attributeValue {}", attributeId, attributeValueId);
+
+    // Step 2: Find product → productPage
+    return getProductPageIdFromAttribute(attributeId, tenant);
   }
 }

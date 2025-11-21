@@ -12,7 +12,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @Builder
 @JsonInclude(JsonInclude.Include.NON_NULL)
-
 public class IndexServiceResponse {
 
   @Schema(description = "Unique task ID for the indexing operation", example = "123456")

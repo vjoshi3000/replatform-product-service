@@ -10,7 +10,6 @@ import com.tradeprint.product.service.models.index.ContentfulProductPage;
 import com.tradeprint.product.service.models.index.algolia.AlgoliaProductRecord;
 import com.tradeprint.product.service.models.index.request.AddIndexRequest;
 import com.tradeprint.product.service.models.index.request.ReindexRequest;
-import com.tradeprint.product.service.models.index.request.RemoveIndexRequest;
 import com.tradeprint.product.service.models.index.response.IndexServiceResponse;
 import com.tradeprint.product.service.services.SlackNotificationService;
 import com.tradeprint.product.service.services.contentful.ContentfulService;
@@ -198,8 +197,8 @@ public class AlgoliaIndexingService implements IndexingService {
   }
 
   @Override
-  public IndexServiceResponse removeIndex(RemoveIndexRequest request, String tenant) {
-    return removeIndexFromAlgolia(request.getObjectId(), request.getEnvironment(), tenant);
+  public IndexServiceResponse removeIndex(String objectId, String environment, String tenant) {
+    return removeIndexFromAlgolia(objectId, environment, tenant);
   }
 
   @Override

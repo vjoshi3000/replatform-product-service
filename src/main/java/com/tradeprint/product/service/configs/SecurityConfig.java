@@ -17,7 +17,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 
 @Configuration
 @EnableWebSecurity
@@ -55,7 +54,11 @@ public class SecurityConfig {
   public SecurityFilterChain securityFilterChain(
       HttpSecurity http, AuthenticationEntryPoint entryPoint) throws Exception {
 
-    http.securityMatcher(new AntPathRequestMatcher("/**/index"))
+    http.securityMatcher(
+            "/v0/tenants/*/index", // POST /index
+            "/v0/tenants/*/index/*/*", // DELETE /index/{environment}/{objectId}
+            "/v0/tenants/*/reindex-all" // POST /reindex-all
+            )
         .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
         .httpBasic(basic -> basic.authenticationEntryPoint(entryPoint))
         .csrf(csrf -> csrf.disable())

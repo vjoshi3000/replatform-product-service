@@ -3,6 +3,7 @@ package com.tradeprint.product.service.models.index;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.tradeprint.product.service.models.contentful.ContentfulProduct;
 import com.tradeprint.product.service.models.index.algolia.CalloutBadge;
 import com.tradeprint.product.service.models.index.algolia.Seo;
 import java.util.List;
@@ -20,25 +21,25 @@ import lombok.NoArgsConstructor;
 public class ContentfulProductPage {
 
   private String displayName;
-  private String path;
-  private Image image;
-  private Product product;
+  private ContentfulProduct product;
   private Seo seo;
-  private Callout callout;
-  private Description description;
+  private boolean searchable;
+  private SearchableContent searchableContent;
+
+  @Data
+  public static class SearchableContent {
+    private String path;
+    private String searchableAlias;
+    private Description searchableDescription;
+    private Callout callout;
+    private Image searchableImage;
+  }
 
   @Data
   @JsonIgnoreProperties(ignoreUnknown = true)
   public static class Image {
 
     private String url;
-  }
-
-  @Data
-  @JsonIgnoreProperties(ignoreUnknown = true)
-  public static class Product {
-
-    private String productKey;
   }
 
   @Data

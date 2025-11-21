@@ -17,6 +17,14 @@ public class ContentfulProductDeserializer extends JsonDeserializer<ContentfulPr
     JsonNode root = jp.getCodec().readTree(jp);
     JsonNode productNode = root.path("data").path("product");
 
+    if (productNode.isMissingNode() || productNode.isNull() || productNode.isEmpty()) {
+      productNode = root;
+    }
+
+    if (productNode.isMissingNode() || productNode.isNull() || productNode.isEmpty()) {
+      throw new IOException("Unable to find 'product' node in input JSON");
+    }
+
     ContentfulProduct product = new ContentfulProduct();
     product.setProductName(productNode.path("productName").asText(null));
     product.setProductKey(productNode.path("productKey").asText(null));
@@ -44,6 +52,7 @@ public class ContentfulProductDeserializer extends JsonDeserializer<ContentfulPr
 
         ContentfulProduct.ProductAttribute attribute = new ContentfulProduct.ProductAttribute();
         attribute.setAttributeId(attrId);
+        attribute.setAttributeAlias(attrNode.path("attributeAlias").asText(null));
         attribute.setAttributeName(name);
 
         List<ContentfulProduct.ProductAttributeValue> values = new ArrayList<>();
@@ -67,6 +76,7 @@ public class ContentfulProductDeserializer extends JsonDeserializer<ContentfulPr
                 new ContentfulProduct.ProductAttributeValue();
             pav.setAttributeValueId(valId);
             pav.setAttributeValueName(valName);
+            pav.setAttributeValueAlias(valNode.path("attributeValueAlias").asText(null));
             values.add(pav);
           }
         }

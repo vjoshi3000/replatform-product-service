@@ -1,8 +1,10 @@
 package com.tradeprint.product.service.models.index.request;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.tradeprint.product.service.enums.ContentfulContentType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -24,10 +26,24 @@ public class AddIndexRequest {
   private String objectId;
 
   @Schema(
-      description = "Flag indicating whether the content is searchable (true or false)",
-      type = "boolean",
-      example = "true")
-  @NotBlank(message = "Searchable flag cannot be null or empty")
-  @Pattern(regexp = "true|false", message = "Searchable value must be 'true' or 'false'")
-  private String searchable;
+      description = "Contentful content type",
+      example = "productPage",
+      allowableValues = {
+        "productPage",
+        "searchableContent",
+        "product",
+        "attribute",
+        "attributeValue",
+        "seo"
+      })
+  @NotNull(message = "Content type cannot be null")
+  private ContentfulContentType contentType;
+
+  @NotBlank(message = "Environment cannot be null or empty")
+  @Pattern(regexp = "master|stage|dev", message = "Environment must be one of: master, stage, dev")
+  @Schema(
+      description = "Environment for the content",
+      example = "master",
+      allowableValues = {"master", "stage", "dev"})
+  private String environment;
 }

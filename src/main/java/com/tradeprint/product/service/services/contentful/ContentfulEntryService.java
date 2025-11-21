@@ -43,6 +43,7 @@ public class ContentfulEntryService {
                 .fetch(CDAEntry.class)
                 .withContentType(contentType)
                 .where("fields." + fieldName, fieldValue)
+                .where("locale", "en-GB")
                 .all(),
         description);
   }

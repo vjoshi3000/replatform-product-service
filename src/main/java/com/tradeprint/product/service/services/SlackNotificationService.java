@@ -50,6 +50,35 @@ public class SlackNotificationService {
     }
   }
 
+  public void sendIndexQueueFailureNotification(
+      String tenant, String contentType, String objectId, String environment, Exception ex) {
+
+    String process = "Product Microservice : Indexing Queue";
+    String errorMessage = ex.getMessage() != null ? ex.getMessage() : "Unknown Error";
+
+    String payload =
+        """
+            ```%s
+            Tenant: %s
+            Content Type: %s
+            Object Id: %s
+            Environment: %s
+            Timestamp: %s
+
+            *Failed while queueing indexing task : Exception: %s*
+            ```"""
+            .formatted(
+                process,
+                tenant,
+                contentType,
+                objectId,
+                environment,
+                LocalDateTime.now(),
+                errorMessage);
+
+    sendNotification(payload);
+  }
+
   public void sendLegacySyncFailureNotification(
       String tenant, String productKey, String action, String correlationId, Exception ex) {
     String process = "Product Microservice : Legacy Sync";

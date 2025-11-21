@@ -23,4 +23,10 @@ public class IndexServiceResponse {
 
   @Schema(description = "Additional information or error message", example = "Indexing successful")
   private String message;
+
+  @Schema(description = "Count of Successfully Indexed pages")
+  private int successCount;
+
+  @Schema(description = "Count of Failed Indexed pages")
+  private int failureCount;
 }

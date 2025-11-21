@@ -62,6 +62,7 @@ dependencies {
 	implementation "org.springframework.boot:spring-boot-configuration-processor"
 	implementation 'org.springframework.retry:spring-retry:2.0.3'
 	implementation 'org.springframework.boot:spring-boot-starter-aop'
+	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 
 
 	// Security
@@ -86,6 +87,9 @@ dependencies {
 	implementation 'com.algolia:algoliasearch:4.2.4'
 	implementation 'com.contentful.java:java-sdk:10.5.23'
 	implementation 'com.contentful.java:cma-sdk:3.4.19'
+
+	// Apache Commons
+	implementation 'org.apache.commons:commons-lang3:3.19.0'
 
 	// Retrofit2
 	implementation("com.squareup.retrofit2:retrofit:${versions.retrofit}")

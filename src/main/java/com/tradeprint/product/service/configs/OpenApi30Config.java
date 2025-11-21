@@ -56,6 +56,7 @@ public class OpenApi30Config {
         .addServersItem(new Server().url(contextPath))
         .addSecurityItem(new SecurityRequirement().addList(bearerAuthSecuritySchemeName))
         .addSecurityItem(new SecurityRequirement().addList(auth0SecuritySchemeName))
+        .addSecurityItem(new SecurityRequirement().addList("BASIC_AUTH"))
         .components(
             new Components()
                 .addSecuritySchemes(

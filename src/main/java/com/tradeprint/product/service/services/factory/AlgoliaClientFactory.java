@@ -24,7 +24,14 @@ public class AlgoliaClientFactory {
         });
   }
 
-  public String getIndexName(String tenant) {
-    return configurationService.getTenantConfiguration(tenant).getAlgoliaIndexName();
+  public String getIndexName(String environment) {
+
+    return switch (environment.toLowerCase()) {
+      case "master" -> "tradeprint_production_contentful";
+      case "dev" -> "tradeprint_dev_contentful";
+      case "stage" -> "tradeprint_stage_contentful";
+      default -> throw new IllegalArgumentException(
+          "Invalid environment: " + environment + ". Allowed values are: master, dev, stage.");
+    };
   }
 }

@@ -2,7 +2,6 @@ package com.tradeprint.product.service.controllers;
 
 import com.tradeprint.product.service.models.index.request.AddIndexRequest;
 import com.tradeprint.product.service.models.index.request.ReindexRequest;
-import com.tradeprint.product.service.models.index.request.RemoveIndexRequest;
 import com.tradeprint.product.service.models.index.response.IndexServiceResponse;
 import com.tradeprint.product.service.services.indexing.IndexingService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -97,7 +96,7 @@ public class IndexController {
             description = "Server error",
             content = @Content(mediaType = "application/json"))
       })
-  @DeleteMapping("/index")
+  @DeleteMapping("/index/{environment}/{objectId}")
   @SecurityRequirement(name = "BASIC_AUTH")
   public ResponseEntity<IndexServiceResponse> removeIndexFromAlgolia(
       @Parameter(
@@ -105,10 +104,18 @@ public class IndexController {
               schema = @Schema(allowableValues = {"tradeprint-dev", "tradeprint-prod"}))
           @PathVariable
           String tenant,
-      @RequestBody @Valid RemoveIndexRequest removeIndexRequest) {
-    log.info("Removing index from Algolia for objectId: {}", removeIndexRequest.getObjectId());
+      @Parameter(
+              description = "Environment for the content",
+              schema = @Schema(allowableValues = {"master", "stage", "dev"}))
+          @PathVariable
+          String environment,
+      @Parameter(description = "ID of the object to be removed from the index") @PathVariable
+          String objectId) {
+
+    log.info(
+        "Removing index from Algolia for objectId: {} in environment: {}", objectId, environment);
     return ResponseEntity.status(HttpStatus.OK)
-        .body(indexingService.removeIndex(removeIndexRequest, tenant));
+        .body(indexingService.removeIndex(objectId, environment, tenant));
   }
 
   @Operation(

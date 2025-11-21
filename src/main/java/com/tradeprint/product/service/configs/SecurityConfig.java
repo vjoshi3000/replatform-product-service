@@ -55,7 +55,7 @@ public class SecurityConfig {
   public SecurityFilterChain securityFilterChain(
       HttpSecurity http, AuthenticationEntryPoint entryPoint) throws Exception {
 
-    http.securityMatcher(new AntPathRequestMatcher("/**/{index,reindex-all}"))
+    http.securityMatcher(new AntPathRequestMatcher("/**/index"))
         .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
         .httpBasic(basic -> basic.authenticationEntryPoint(entryPoint))
         .csrf(csrf -> csrf.disable())

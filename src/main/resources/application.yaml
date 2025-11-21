@@ -1,6 +1,13 @@
 spring:
   profiles:
     active: '${ACTIVE_PROFILE:prod}'
+  data:
+    redis:
+      host: master.website-microservice-redis.qn7mww.euw2.cache.amazonaws.com
+      port: 6379
+      ssl:
+        enabled: true
+      timeout: 5000ms
 
 server:
   servlet:
@@ -72,9 +79,12 @@ contentful:
     url: https://api.contentful.com
   graphql:
     url: https://graphql.contentful.com/
-slack:
-  base-url: https://hooks.slack.com
-  webhook-url: services/T0AH0C7PS/B08P1PADQ94/URuSTrBmyUN6x6Gx2rM9C50e
+
+algolia:
+  indexing:
+    debounce-seconds: 30
+    max-wait-seconds: 600
+    scheduler-pool-size: 2
 
 aws:
   secret-manager:

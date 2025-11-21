@@ -5,23 +5,31 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tradeprint.product.service.exceptions.AlgoliaIndexingException;
 import com.tradeprint.product.service.exceptions.BusinessException;
+import com.tradeprint.product.service.models.contentful.ContentfulProduct;
 import com.tradeprint.product.service.models.index.ContentfulProductPage;
 import com.tradeprint.product.service.models.index.algolia.AlgoliaProductRecord;
 import com.tradeprint.product.service.models.index.request.AddIndexRequest;
+import com.tradeprint.product.service.models.index.request.ReindexRequest;
 import com.tradeprint.product.service.models.index.request.RemoveIndexRequest;
 import com.tradeprint.product.service.models.index.response.IndexServiceResponse;
+import com.tradeprint.product.service.services.SlackNotificationService;
 import com.tradeprint.product.service.services.contentful.ContentfulService;
 import com.tradeprint.product.service.services.factory.AlgoliaClientFactory;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.json.JSONObject;
 import org.springframework.context.annotation.Primary;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-@Service
+@Service("algoliaIndexingService")
 @Slf4j
 @RequiredArgsConstructor
 @Primary
@@ -29,24 +37,111 @@ public class AlgoliaIndexingService implements IndexingService {
 
   private final ContentfulService contentfulService;
   private final AlgoliaClientFactory algoliaClientFactory;
+  private final RedisTemplate<String, String> redisTemplate;
   private final ObjectMapper objectMapper;
+  private final IndexSchedulerService indexSchedulerService;
+  private final SlackNotificationService slackNotificationService;
 
-  @Override
-  public IndexServiceResponse addIndex(AddIndexRequest request, String tenant) {
+  private static final String REINDEX_PENDING_KEY = "algolia:reindex:pending:";
+
+  @Async("webhookTaskExecutor")
+  public void addIndexAsync(AddIndexRequest request, String tenant) {
+    try {
+      String productPageId = resolveProductPageId(request, tenant);
+
+      if (productPageId == null) {
+        log.warn(
+            "Could not resolve productPageId for: tenant={} type={} id={}",
+            tenant,
+            request.getContentType(),
+            request.getObjectId());
+        return;
+      }
+
+      log.info("Resolved to productPageId: {} for tenant: {}", productPageId, tenant);
+
+      // Delegate scheduling to ReindexSchedulerService
+      indexSchedulerService.queueIndex(
+          tenant, request.getEnvironment(), productPageId, "algoliaIndexingService");
+
+    } catch (Exception e) {
+      slackNotificationService.sendIndexQueueFailureNotification(
+          tenant,
+          request.getContentType().getValue(),
+          request.getObjectId(),
+          request.getEnvironment(),
+          e);
+    }
+  }
+
+  public void processIndexQueue(String tenant, String environment) {
+    String tenantEnvKey = tenant + ":" + environment;
+    String redisKey = REINDEX_PENDING_KEY + tenantEnvKey;
+
+    // Get all unique productPageIds
+    Set<String> productPageIds = null;
+    try {
+      productPageIds = redisTemplate.opsForSet().members(redisKey);
+    } catch (Exception e) {
+      log.warn("Failed to read pending set {}: {}", redisKey, e.getMessage());
+    }
+
+    if (productPageIds == null || productPageIds.isEmpty()) {
+      log.info("No productPages to reindex for tenant={} env={}", tenant, environment);
+      return;
+    }
+
+    log.info(
+        "Processing {} unique productPages for tenant={} env={}",
+        productPageIds.size(),
+        tenant,
+        environment);
+
+    // Clear the queue in Redis first to avoid re-processing in case of retries
+    try {
+      redisTemplate.delete(redisKey);
+    } catch (Exception e) {
+      log.warn("Failed to delete redis queue key {}: {}", redisKey, e.getMessage());
+    }
+
+    // Process each productPage
+    int successCount = 0;
+    int failCount = 0;
+
+    for (String productPageId : productPageIds) {
+      try {
+
+        addIndex(productPageId, environment, tenant);
+        successCount++;
+        log.info("✓ Successfully reindexed productPage: {} for tenant: {}", productPageId, tenant);
+
+      } catch (Exception e) {
+        failCount++;
+        log.error("✗ Failed to reindex productPage: {} for tenant: {}", productPageId, tenant, e);
+      }
+    }
+
+    log.info(
+        "Reindex completed for tenant={} env={} - Success: {}, Failed: {}",
+        tenant,
+        environment,
+        successCount,
+        failCount);
+  }
+
+  private void addIndex(String productPageId, String environment, String tenant) {
     try {
       SearchClient client = algoliaClientFactory.getClient(tenant);
       if (client == null) {
         throw AlgoliaIndexingException.clientNotFound(tenant);
       }
 
-      String indexName = algoliaClientFactory.getIndexName(tenant);
-
-      JSONObject contentfulEntry = contentfulService.queryEntry(request.getObjectId(), tenant);
+      JSONObject contentfulEntry = contentfulService.queryEntry(productPageId, tenant);
       if (contentfulEntry == null
           || !contentfulEntry.has("data")
           || contentfulEntry.get("data") == null) {
         throw new IllegalArgumentException(
-            "Invalid Contentful entry data for objectId: " + request.getObjectId());
+            "Invalid Contentful entry data for objectId: " + productPageId);
       }
 
       JSONObject data = contentfulEntry.getJSONObject("data");
@@ -54,8 +149,7 @@ public class AlgoliaIndexingService implements IndexingService {
 
       if (!(productPageObj instanceof JSONObject)) {
         throw new IllegalArgumentException(
-            "ProductPage data is not available or is invalid for objectId: "
-                + request.getObjectId());
+            "ProductPage data is not available or is invalid for objectId: " + productPageId);
       }
 
       JSONObject productData = data.getJSONObject("ProductPage");
@@ -63,20 +157,21 @@ public class AlgoliaIndexingService implements IndexingService {
           objectMapper.readValue(productData.toString(), ContentfulProductPage.class);
 
       // Validate the 'searchable' condition and SEO 'noindex'
-      if (isNotSearchable(request, productPage)) {
-        return removeIndexFromAlgolia(request.getObjectId(), tenant);
+      if (!isSearchable(productPage)) {
+        removeIndexFromAlgolia(productPageId, environment, tenant);
       }
 
-      AlgoliaProductRecord record = buildAlgoliaProductRecord(request, productPage);
+      AlgoliaProductRecord algoliaProductRecord =
+          buildAlgoliaProductRecord(productPageId, productPage);
 
-      var response = client.saveObject(indexName, record);
+      String indexName = algoliaClientFactory.getIndexName(environment);
+      var response = client.saveObject(indexName, algoliaProductRecord);
       if (response == null) {
-        throw AlgoliaIndexingException.objectAdditionFailed(request.getObjectId(), tenant);
+        throw AlgoliaIndexingException.objectAdditionFailed(productPageId, tenant);
       }
 
       client.waitForTask(indexName, response.getTaskID());
       log.info("SaveIndex response {}", response);
-      return buildResponse(response.getTaskID(), "Object added to Algolia Index successfully");
 
     } catch (BusinessException e) {
       throw e;
@@ -85,48 +180,139 @@ public class AlgoliaIndexingService implements IndexingService {
     }
   }
 
-  @Override
-  public IndexServiceResponse removeIndex(RemoveIndexRequest request, String tenant) {
-    return removeIndexFromAlgolia(request.getObjectId(), tenant);
+  private String resolveProductPageId(AddIndexRequest request, String tenant) {
+    return switch (request.getContentType()) {
+      case PRODUCT_PAGE -> request.getObjectId();
+      case ATTRIBUTE -> contentfulService.getProductPageIdFromAttribute(
+          request.getObjectId(), tenant);
+      case ATTRIBUTE_VALUE -> contentfulService.getProductPageIdFromAttributeValue(
+          request.getObjectId(), tenant);
+      case PRODUCT -> contentfulService.getProductPageIdFromProduct(request.getObjectId(), tenant);
+      case SEARCHABLE_CONTENT -> contentfulService.getProductPageIdFromSearchableContent(
+          request.getObjectId(), tenant);
+      case SEO -> contentfulService.getProductPageIdFromSeo(request.getObjectId(), tenant);
+
+      default -> throw new IllegalArgumentException(
+          "Unsupported contentType: " + request.getContentType());
+    };
   }
 
-  private boolean isNotSearchable(AddIndexRequest request, ContentfulProductPage productPage) {
-    if ("false".equalsIgnoreCase(request.getSearchable())) {
-      return true;
+  @Override
+  public IndexServiceResponse removeIndex(RemoveIndexRequest request, String tenant) {
+    return removeIndexFromAlgolia(request.getObjectId(), request.getEnvironment(), tenant);
+  }
+
+  @Override
+  public IndexServiceResponse reindexAll(String tenant, ReindexRequest request) {
+
+    try {
+      log.info("Starting full re-index for tenant={}", tenant);
+
+      List<String> allProductPageIds = contentfulService.fetchAllProductPageIds(tenant);
+      log.info("Total ProductPage entries found for reindex: {}", allProductPageIds.size());
+
+      int successCount = 0;
+      int failureCount = 0;
+
+      for (String id : allProductPageIds) {
+        try {
+          addIndex(id, request.getEnvironment(), tenant);
+          successCount++;
+        } catch (Exception ex) {
+          log.error(
+              "Failed to reindex ProductPage id={}, tenant={}. Error={}",
+              id,
+              tenant,
+              ex.getMessage());
+          failureCount++;
+        }
+      }
+
+      return IndexServiceResponse.builder()
+          .message("Reindex completed")
+          .successCount(successCount)
+          .failureCount(failureCount)
+          .build();
+
+    } catch (Exception e) {
+      throw new BusinessException("Reindex all failed: " + e.getMessage());
+    }
+  }
+
+  private boolean isSearchable(ContentfulProductPage productPage) {
+    if (productPage == null) {
+      log.warn("ProductPage is null");
+      return false;
     }
 
-    if (productPage == null || productPage.getSeo() == null) {
-      log.warn("ProductPage or its SEO data is null for objectId: {}", request.getObjectId());
-      return true;
+    if (!productPage.isSearchable()) {
+      return false;
+    }
+
+    if (productPage.getSeo() == null) {
+      log.warn("ProductPage SEO data is null for product : {}", productPage.getDisplayName());
+      return false;
     }
 
     String seoRobots = productPage.getSeo().getSeoRobots();
-    return seoRobots != null && seoRobots.contains("noindex");
+    // Return true if seoRobots is null or does NOT contain "noindex"
+    return seoRobots == null || !seoRobots.toLowerCase().contains("noindex");
   }
 
   private AlgoliaProductRecord buildAlgoliaProductRecord(
-      AddIndexRequest request, ContentfulProductPage productPage) {
+      String productPageId, ContentfulProductPage productPage) {
 
     JsonNode richText =
-        productPage.getDescription() != null ? productPage.getDescription().getJson() : null;
+        productPage.getSearchableContent() != null
+            ? productPage.getSearchableContent().getSearchableDescription().getJson()
+            : null;
     List<String> descriptionList = new ArrayList<>();
     extractTextFromRichText(richText, descriptionList);
     String description = String.join("\n", descriptionList).trim();
 
+    List<Map<String, List<String>>> formattedAttributes = new ArrayList<>();
+
+    for (ContentfulProduct.ProductAttribute attr : productPage.getProduct().getAttributes()) {
+
+      String attrName =
+          (attr.getAttributeAlias() != null && !attr.getAttributeAlias().isBlank())
+              ? attr.getAttributeAlias()
+              : attr.getAttributeName();
+
+      List<String> values =
+          Optional.ofNullable(attr.getAttributeValues()).orElseGet(List::of).stream()
+              .map(
+                  v -> {
+                    String alias = v.getAttributeValueAlias();
+                    return (alias != null && !alias.isBlank()) ? alias : v.getAttributeValueName();
+                  })
+              .toList();
+
+      if (!values.isEmpty()) {
+        Map<String, List<String>> entry = new LinkedHashMap<>();
+        entry.put(attrName, values);
+        formattedAttributes.add(entry);
+      }
+    }
+
     return AlgoliaProductRecord.builder()
-        .objectID(request.getObjectId())
-        .path(productPage.getPath())
-        .imageLink(productPage.getImage() != null ? productPage.getImage().getUrl() : null)
+        .objectID(productPageId)
+        .path(productPage.getSearchableContent().getPath())
+        .imageLink(
+            productPage.getSearchableContent().getSearchableImage() != null
+                ? productPage.getSearchableContent().getSearchableImage().getUrl()
+                : null)
         .description(description)
-        .categories(new ArrayList<>()) // TODO: Implement categories logic
-        .attributes(new HashMap<>()) // TODO: Implement attributes logic
+        .attributes(formattedAttributes)
         .calloutBadge(
-            productPage.getCallout() != null && !productPage.getCallout().getItems().isEmpty()
-                ? productPage.getCallout().getItems().get(0)
+            productPage.getSearchableContent().getCallout() != null
+                    && !productPage.getSearchableContent().getCallout().getItems().isEmpty()
+                ? productPage.getSearchableContent().getCallout().getItems().get(0)
                 : null)
         .productKey(
             productPage.getProduct() != null ? productPage.getProduct().getProductKey() : null)
         .displayName(productPage.getDisplayName())
+        .alias(productPage.getSearchableContent().getSearchableAlias())
         .build();
   }
 
@@ -152,14 +338,15 @@ public class AlgoliaIndexingService implements IndexingService {
     }
   }
 
-  private IndexServiceResponse removeIndexFromAlgolia(String objectId, String tenant) {
+  private IndexServiceResponse removeIndexFromAlgolia(
+      String objectId, String environment, String tenant) {
     try {
       SearchClient client = algoliaClientFactory.getClient(tenant);
       if (client == null) {
         throw AlgoliaIndexingException.clientNotFound(tenant);
       }
 
-      String indexName = algoliaClientFactory.getIndexName(tenant);
+      String indexName = algoliaClientFactory.getIndexName(environment);
       var response = client.deleteObject(indexName, objectId);
 
       if (response == null) {
@@ -167,16 +354,16 @@ public class AlgoliaIndexingService implements IndexingService {
       }
 
       client.waitForTask(indexName, response.getTaskID());
-      return buildResponse(response.getTaskID(), "Object removed from Algolia Index successfully");
+      return IndexServiceResponse.builder()
+          .taskId(response.getTaskID())
+          .status("Success")
+          .message("Object removed from Algolia Index successfully")
+          .build();
 
     } catch (BusinessException e) {
       throw e;
     } catch (Exception e) {
       throw AlgoliaIndexingException.unexpectedError(tenant, e.getMessage());
     }
-  }
-
-  private IndexServiceResponse buildResponse(Long taskId, String message) {
-    return IndexServiceResponse.builder().taskId(taskId).status("Success").message(message).build();
   }
 }

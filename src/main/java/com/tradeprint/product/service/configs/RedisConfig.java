@@ -13,13 +13,13 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
 @Configuration
 public class RedisConfig {
 
-  @Value("${spring.redis.host}")
+  @Value("${spring.data.redis.host}")
   private String redisHost;
 
-  @Value("${spring.redis.port}")
+  @Value("${spring.data.redis.port}")
   private int redisPort;
 
-  @Value("${spring.redis.ssl}")
+  @Value("${spring.data.redis.ssl.enabled}")
   private boolean redisSsl;
 
   @Bean

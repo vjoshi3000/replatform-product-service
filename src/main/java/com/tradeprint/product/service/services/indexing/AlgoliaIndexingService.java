@@ -9,6 +9,7 @@ import com.tradeprint.product.service.models.contentful.ContentfulProduct;
 import com.tradeprint.product.service.models.index.ContentfulProductPage;
 import com.tradeprint.product.service.models.index.algolia.AlgoliaProductRecord;
 import com.tradeprint.product.service.models.index.request.AddIndexRequest;
+import com.tradeprint.product.service.models.index.request.ReindexRequest;
 import com.tradeprint.product.service.models.index.request.RemoveIndexRequest;
 import com.tradeprint.product.service.models.index.response.IndexServiceResponse;
 import com.tradeprint.product.service.services.SlackNotificationService;
@@ -157,7 +158,7 @@ public class AlgoliaIndexingService implements IndexingService {
 
       // Validate the 'searchable' condition and SEO 'noindex'
       if (!isSearchable(productPage)) {
-         removeIndexFromAlgolia(productPageId, environment, tenant);
+        removeIndexFromAlgolia(productPageId, environment, tenant);
       }
 
       AlgoliaProductRecord algoliaProductRecord =
@@ -202,8 +203,40 @@ public class AlgoliaIndexingService implements IndexingService {
   }
 
   @Override
-  public IndexServiceResponse reindexAll(String tenant) {
-    return null;
+  public IndexServiceResponse reindexAll(String tenant, ReindexRequest request) {
+
+    try {
+      log.info("Starting full re-index for tenant={}", tenant);
+
+      List<String> allProductPageIds = contentfulService.fetchAllProductPageIds(tenant);
+      log.info("Total ProductPage entries found for reindex: {}", allProductPageIds.size());
+
+      int successCount = 0;
+      int failureCount = 0;
+
+      for (String id : allProductPageIds) {
+        try {
+          addIndex(id, request.getEnvironment(), tenant);
+          successCount++;
+        } catch (Exception ex) {
+          log.error(
+              "Failed to reindex ProductPage id={}, tenant={}. Error={}",
+              id,
+              tenant,
+              ex.getMessage());
+          failureCount++;
+        }
+      }
+
+      return IndexServiceResponse.builder()
+          .message("Reindex completed")
+          .successCount(successCount)
+          .failureCount(failureCount)
+          .build();
+
+    } catch (Exception e) {
+      throw new BusinessException("Reindex all failed: " + e.getMessage());
+    }
   }
 
   private boolean isSearchable(ContentfulProductPage productPage) {
@@ -246,15 +279,13 @@ public class AlgoliaIndexingService implements IndexingService {
               ? attr.getAttributeAlias()
               : attr.getAttributeName();
 
-      List<String> values = Optional.ofNullable(attr.getAttributeValues())
-              .orElseGet(List::of)
-              .stream()
-              .map(v -> {
-                String alias = v.getAttributeValueAlias();
-                return (alias != null && !alias.isBlank())
-                        ? alias
-                        : v.getAttributeValueName();
-              })
+      List<String> values =
+          Optional.ofNullable(attr.getAttributeValues()).orElseGet(List::of).stream()
+              .map(
+                  v -> {
+                    String alias = v.getAttributeValueAlias();
+                    return (alias != null && !alias.isBlank()) ? alias : v.getAttributeValueName();
+                  })
               .toList();
 
       if (!values.isEmpty()) {
@@ -323,7 +354,11 @@ public class AlgoliaIndexingService implements IndexingService {
       }
 
       client.waitForTask(indexName, response.getTaskID());
-      return IndexServiceResponse.builder().taskId(response.getTaskID()).status("Success").message("Object removed from Algolia Index successfully").build();
+      return IndexServiceResponse.builder()
+          .taskId(response.getTaskID())
+          .status("Success")
+          .message("Object removed from Algolia Index successfully")
+          .build();
 
     } catch (BusinessException e) {
       throw e;
@@ -331,5 +366,4 @@ public class AlgoliaIndexingService implements IndexingService {
       throw AlgoliaIndexingException.unexpectedError(tenant, e.getMessage());
     }
   }
-
 }

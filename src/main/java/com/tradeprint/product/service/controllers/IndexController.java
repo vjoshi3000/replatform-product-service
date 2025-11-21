@@ -1,6 +1,7 @@
 package com.tradeprint.product.service.controllers;
 
 import com.tradeprint.product.service.models.index.request.AddIndexRequest;
+import com.tradeprint.product.service.models.index.request.ReindexRequest;
 import com.tradeprint.product.service.models.index.request.RemoveIndexRequest;
 import com.tradeprint.product.service.models.index.response.IndexServiceResponse;
 import com.tradeprint.product.service.services.indexing.IndexingService;
@@ -132,10 +133,11 @@ public class IndexController {
               description = "Tenant identifier",
               schema = @Schema(allowableValues = {"tradeprint-dev", "tradeprint-prod"}))
           @PathVariable
-          String tenant) {
+          String tenant,
+      @RequestBody @Valid ReindexRequest reindexRequest) {
     log.info("Starting full reindex for tenant {}", tenant);
 
-    IndexServiceResponse response = indexingService.reindexAll(tenant);
+    IndexServiceResponse response = indexingService.reindexAll(tenant, reindexRequest);
 
     return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
   }

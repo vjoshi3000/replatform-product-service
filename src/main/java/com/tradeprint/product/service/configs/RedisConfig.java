@@ -31,7 +31,7 @@ public class RedisConfig {
 
     LettuceConnectionFactory factory = new LettuceConnectionFactory(config);
     factory.setUseSsl(redisSsl);
-    factory.afterPropertiesSet();
+    factory.setValidateConnection(true);
     return factory;
   }
 
@@ -45,8 +45,6 @@ public class RedisConfig {
     template.setValueSerializer(serializer);
     template.setHashKeySerializer(serializer);
     template.setHashValueSerializer(serializer);
-
-    template.afterPropertiesSet();
     return template;
   }
 }

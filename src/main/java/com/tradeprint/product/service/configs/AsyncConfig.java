@@ -17,17 +17,22 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 @Slf4j
 public class AsyncConfig implements AsyncConfigurer {
 
+  private static final int CORE_POOL_SIZE = 10;
+  private static final int MAX_POOL_SIZE = 20;
+  private static final int QUEUE_CAPACITY = 100;
+  private static final int AWAIT_TERMINATION_SECONDS = 60;
+
   @Override
   @Bean(name = "webhookTaskExecutor")
   public Executor getAsyncExecutor() {
     ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-    executor.setCorePoolSize(10);
-    executor.setMaxPoolSize(20);
-    executor.setQueueCapacity(100);
+    executor.setCorePoolSize(CORE_POOL_SIZE);
+    executor.setMaxPoolSize(MAX_POOL_SIZE);
+    executor.setQueueCapacity(QUEUE_CAPACITY);
     executor.setThreadNamePrefix("webhook-async-");
     executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
     executor.setWaitForTasksToCompleteOnShutdown(true);
-    executor.setAwaitTerminationSeconds(60);
+    executor.setAwaitTerminationSeconds(AWAIT_TERMINATION_SECONDS);
     executor.initialize();
     return executor;
   }

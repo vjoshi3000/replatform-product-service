@@ -27,8 +27,8 @@ public class IndexServiceResponse {
   private String message;
 
   @Schema(description = "Count of Successfully Indexed pages")
-  private int successCount;
+  private Integer successCount;
 
   @Schema(description = "Count of Failed Indexed pages")
-  private int failureCount;
+  private Integer failureCount;
 }

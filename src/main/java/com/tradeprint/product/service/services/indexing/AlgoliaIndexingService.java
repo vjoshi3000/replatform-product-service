@@ -8,6 +8,7 @@ import com.tradeprint.product.service.exceptions.BusinessException;
 import com.tradeprint.product.service.models.contentful.ContentfulProduct;
 import com.tradeprint.product.service.models.index.ContentfulProductPage;
 import com.tradeprint.product.service.models.index.algolia.AlgoliaProductRecord;
+import com.tradeprint.product.service.models.index.algolia.CalloutBadge;
 import com.tradeprint.product.service.models.index.request.AddIndexRequest;
 import com.tradeprint.product.service.models.index.request.ReindexRequest;
 import com.tradeprint.product.service.models.index.response.IndexServiceResponse;
@@ -260,58 +261,74 @@ public class AlgoliaIndexingService implements IndexingService {
 
   private AlgoliaProductRecord buildAlgoliaProductRecord(
       String productPageId, ContentfulProductPage productPage) {
+    ContentfulProductPage.SearchableContent searchableContent = productPage.getSearchableContent();
 
     JsonNode richText =
-        productPage.getSearchableContent() != null
-            ? productPage.getSearchableContent().getSearchableDescription().getJson()
+        (searchableContent != null && searchableContent.getSearchableDescription() != null)
+            ? searchableContent.getSearchableDescription().getJson()
             : null;
+
     List<String> descriptionList = new ArrayList<>();
     extractTextFromRichText(richText, descriptionList);
     String description = String.join("\n", descriptionList).trim();
 
     List<Map<String, List<String>>> formattedAttributes = new ArrayList<>();
 
-    for (ContentfulProduct.ProductAttribute attr : productPage.getProduct().getAttributes()) {
+    if (productPage.getProduct() != null && productPage.getProduct().getAttributes() != null) {
 
-      String attrName =
-          (attr.getAttributeAlias() != null && !attr.getAttributeAlias().isBlank())
-              ? attr.getAttributeAlias()
-              : attr.getAttributeName();
+      for (ContentfulProduct.ProductAttribute attr : productPage.getProduct().getAttributes()) {
 
-      List<String> values =
-          Optional.ofNullable(attr.getAttributeValues()).orElseGet(List::of).stream()
-              .map(
-                  v -> {
-                    String alias = v.getAttributeValueAlias();
-                    return (alias != null && !alias.isBlank()) ? alias : v.getAttributeValueName();
-                  })
-              .toList();
+        String attrName =
+            (attr.getAttributeAlias() != null && !attr.getAttributeAlias().isBlank())
+                ? attr.getAttributeAlias()
+                : attr.getAttributeName();
 
-      if (!values.isEmpty()) {
-        Map<String, List<String>> entry = new LinkedHashMap<>();
-        entry.put(attrName, values);
-        formattedAttributes.add(entry);
+        List<String> values =
+            Optional.ofNullable(attr.getAttributeValues()).orElseGet(List::of).stream()
+                .map(
+                    v -> {
+                      String alias = v.getAttributeValueAlias();
+                      return (alias != null && !alias.isBlank())
+                          ? alias
+                          : v.getAttributeValueName();
+                    })
+                .toList();
+
+        if (!values.isEmpty()) {
+          Map<String, List<String>> entry = new LinkedHashMap<>();
+          entry.put(attrName, values);
+          formattedAttributes.add(entry);
+        }
       }
     }
 
+    String path = searchableContent != null ? searchableContent.getPath() : null;
+
+    String imageLink =
+        (searchableContent != null && searchableContent.getSearchableImage() != null)
+            ? searchableContent.getSearchableImage().getUrl()
+            : null;
+
+    CalloutBadge calloutBadge =
+        (searchableContent != null
+                && searchableContent.getCallout() != null
+                && !searchableContent.getCallout().getItems().isEmpty())
+            ? searchableContent.getCallout().getItems().get(0)
+            : null;
+
+    String alias = searchableContent != null ? searchableContent.getSearchableAlias() : null;
+
     return AlgoliaProductRecord.builder()
         .objectID(productPageId)
-        .path(productPage.getSearchableContent().getPath())
-        .imageLink(
-            productPage.getSearchableContent().getSearchableImage() != null
-                ? productPage.getSearchableContent().getSearchableImage().getUrl()
-                : null)
+        .path(path)
+        .imageLink(imageLink)
         .description(description)
         .attributes(formattedAttributes)
-        .calloutBadge(
-            productPage.getSearchableContent().getCallout() != null
-                    && !productPage.getSearchableContent().getCallout().getItems().isEmpty()
-                ? productPage.getSearchableContent().getCallout().getItems().get(0)
-                : null)
+        .calloutBadge(calloutBadge)
         .productKey(
             productPage.getProduct() != null ? productPage.getProduct().getProductKey() : null)
         .displayName(productPage.getDisplayName())
-        .alias(productPage.getSearchableContent().getSearchableAlias())
+        .alias(alias)
         .build();
   }
 

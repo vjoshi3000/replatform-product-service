@@ -4,6 +4,7 @@ import com.tradeprint.product.service.models.index.request.AddIndexRequest;
 import com.tradeprint.product.service.models.index.request.ReindexRequest;
 import com.tradeprint.product.service.models.index.response.IndexServiceResponse;
 import com.tradeprint.product.service.services.indexing.IndexingService;
+import com.tradeprint.product.service.utils.ContentfulTenantResolver;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -26,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Indexing")
 @RestController
-@RequestMapping("v0/tenants/{tenant}")
+@RequestMapping("v0")
 @Slf4j
 @AllArgsConstructor
 public class IndexController {
@@ -55,11 +56,6 @@ public class IndexController {
   @PostMapping("/index")
   @SecurityRequirement(name = "BASIC_AUTH")
   public ResponseEntity<IndexServiceResponse> addIndexToAlgolia(
-      @Parameter(
-              description = "Tenant identifier",
-              schema = @Schema(allowableValues = {"tradeprint-dev", "tradeprint-prod"}))
-          @PathVariable
-          String tenant,
       @RequestBody @Valid AddIndexRequest addIndexRequest) {
 
     log.info(
@@ -67,7 +63,7 @@ public class IndexController {
         addIndexRequest.getObjectId(),
         addIndexRequest.getContentType(),
         addIndexRequest.getEnvironment());
-
+    String tenant = ContentfulTenantResolver.resolveTenant(addIndexRequest.getEnvironment());
     indexingService.addIndexAsync(addIndexRequest, tenant);
 
     return ResponseEntity.status(HttpStatus.ACCEPTED)
@@ -100,11 +96,6 @@ public class IndexController {
   @SecurityRequirement(name = "BASIC_AUTH")
   public ResponseEntity<IndexServiceResponse> removeIndexFromAlgolia(
       @Parameter(
-              description = "Tenant identifier",
-              schema = @Schema(allowableValues = {"tradeprint-dev", "tradeprint-prod"}))
-          @PathVariable
-          String tenant,
-      @Parameter(
               description = "Environment for the content",
               schema = @Schema(allowableValues = {"master", "stage", "dev"}))
           @PathVariable
@@ -114,6 +105,7 @@ public class IndexController {
 
     log.info(
         "Removing index from Algolia for objectId: {} in environment: {}", objectId, environment);
+    String tenant = ContentfulTenantResolver.resolveTenant(environment);
     return ResponseEntity.status(HttpStatus.OK)
         .body(indexingService.removeIndex(objectId, environment, tenant));
   }
@@ -136,12 +128,8 @@ public class IndexController {
   @PostMapping("/reindex-all")
   @SecurityRequirement(name = "BASIC_AUTH")
   public ResponseEntity<IndexServiceResponse> reindexAllProductPages(
-      @Parameter(
-              description = "Tenant identifier",
-              schema = @Schema(allowableValues = {"tradeprint-dev", "tradeprint-prod"}))
-          @PathVariable
-          String tenant,
       @RequestBody @Valid ReindexRequest reindexRequest) {
+    String tenant = ContentfulTenantResolver.resolveTenant(reindexRequest.getEnvironment());
     log.info("Starting full reindex for tenant {}", tenant);
 
     IndexServiceResponse response = indexingService.reindexAll(tenant, reindexRequest);

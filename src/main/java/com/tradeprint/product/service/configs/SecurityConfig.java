@@ -55,9 +55,9 @@ public class SecurityConfig {
       HttpSecurity http, AuthenticationEntryPoint entryPoint) throws Exception {
 
     http.securityMatcher(
-            "/v0/tenants/*/index", // POST /index
-            "/v0/tenants/*/index/*/*", // DELETE /index/{environment}/{objectId}
-            "/v0/tenants/*/reindex-all" // POST /reindex-all
+            "/v0/index", // POST /index
+            "/v0/index/*/*", // DELETE /index/{environment}/{objectId}
+            "/v0/reindex-all" // POST /reindex-all
             )
         .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
         .httpBasic(basic -> basic.authenticationEntryPoint(entryPoint))

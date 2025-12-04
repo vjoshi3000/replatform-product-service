@@ -159,6 +159,7 @@ public class AlgoliaIndexingService implements IndexingService {
       // Validate the 'searchable' condition and SEO 'noindex'
       if (!isSearchable(productPage)) {
         removeIndexFromAlgolia(productPageId, environment, tenant);
+        return;
       }
 
       AlgoliaProductRecord algoliaProductRecord =

@@ -13,3 +13,20 @@ customer:
   base-url: http://stage-backend-customer-service.backend/
 cart:
   base-url: http://stage-backend-cart-service.backend/
+
+sentry:
+  dsn: https://8eb0ff67d2e523d361cb95de2a188579@o4510108730261504.ingest.de.sentry.io/4510561001603152
+  send-default-pii: true
+  # Capture 100% of transactions for dev/local (Lower this in prod!)
+  traces-sample-rate: 1.0
+  logging:
+    minimum-breadcrumb-level: info
+    minimum-event-level: warn
+    minimum-level: info
+  context-tags:
+    - correlationId
+    - tenantId
+  release: "0.0.1-SNAPSHOT"
+  environment: stage
+  logs:
+    enabled: true

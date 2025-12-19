@@ -5,6 +5,7 @@ plugins {
 	id 'com.diffplug.spotless' version '7.0.2'
 	id "org.springframework.boot" version "3.3.7"
 	id "io.spring.dependency-management" version "1.0.11.RELEASE"
+	id "io.sentry.jvm.gradle" version "5.12.2"
 }
 
 group = 'com.tradeprint'
@@ -79,6 +80,11 @@ dependencies {
 	compileOnly "org.projectlombok:lombok"
 	annotationProcessor "org.projectlombok:lombok"
 
+	//Sentry
+	implementation platform('io.sentry:sentry-bom:8.28.0')
+	implementation 'io.sentry:sentry-spring-boot-starter-jakarta'
+	implementation 'io.sentry:sentry-logback'
+
 	// Cache
 	implementation "org.cache2k:cache2k-api:${versions.cache2k}"
 	runtimeOnly "org.cache2k:cache2k-core:${versions.cache2k}"
@@ -133,3 +139,10 @@ tasks.check.dependsOn(tasks.checkstyleMain, tasks.checkstyleTest)
 // Ensure Spotless applies formatting before CheckStyle runs
 tasks.checkstyleMain.mustRunAfter(tasks.spotlessApply)
 tasks.checkstyleTest.mustRunAfter(tasks.spotlessApply)
+
+sentry {
+	includeSourceContext = true
+	org = "tradeprint-3v"
+	projectName = "product-service"
+	authToken = System.getenv("SENTRY_AUTH_TOKEN")
+}

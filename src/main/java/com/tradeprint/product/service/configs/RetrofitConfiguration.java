@@ -13,6 +13,7 @@ import com.tradeprint.product.service.clients.retrofit.CommercetoolsOauthClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulGraphqlClient;
 import com.tradeprint.product.service.clients.retrofit.EcommerceDeliveryOptionClient;
+import com.tradeprint.product.service.clients.retrofit.LambdaClient;
 import com.tradeprint.product.service.clients.retrofit.ProductConfigurationClient;
 import com.tradeprint.product.service.clients.retrofit.ProductOrchestrationClient;
 import com.tradeprint.product.service.clients.retrofit.ProductSelectorApiClient;
@@ -22,6 +23,7 @@ import com.tradeprint.product.service.interceptors.BackboneAuthInterceptor;
 import com.tradeprint.product.service.interceptors.ContentfulAuthInterceptor;
 import com.tradeprint.product.service.interceptors.CoreAuthInterceptor;
 import com.tradeprint.product.service.interceptors.CtoolsAuthInterceptor;
+import com.tradeprint.product.service.interceptors.LambdaAuthInterceptor;
 import com.tradeprint.product.service.interceptors.OkhttpInterceptor;
 import com.tradeprint.product.service.interceptors.OutgoingRequestCorrelationIdInterceptor;
 import com.tradeprint.product.service.models.commercetools.Category;
@@ -112,6 +114,14 @@ public class RetrofitConfiguration {
       @Value("${backbone.url}") String backboneUrl) {
     return createRetrofit(backboneUrl, createHttpClient(coreAuthInterceptor))
         .create(BackboneClient.class);
+  }
+
+  @Bean
+  LambdaClient provideLambdaClient(
+      LambdaAuthInterceptor lambdaAuthInterceptor,
+      @Value("${sitemap.lambda.url}") String lambdaBaseUrl) {
+    return createRetrofit(lambdaBaseUrl, createHttpClient(lambdaAuthInterceptor))
+        .create(LambdaClient.class);
   }
 
   @Bean

@@ -32,4 +32,6 @@ public class TenantConfiguration {
   private String backboneWorkspaceEnv;
   private String backboneClientId;
   private String backboneClientSecret;
+
+  private String sitemapSecret;
 }

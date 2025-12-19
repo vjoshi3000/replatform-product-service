@@ -94,6 +94,7 @@ public class OpenApi30Config {
                 new Tag().name("Indexing").description("Operations related to Product indexing"),
                 new Tag().name("Cms-Sync").description("Operations related to Product Sync"),
                 new Tag().name("Category").description("Operations related to Product Category"),
+                new Tag().name("Sitemap").description("Operations related to Product Sitemap"),
                 new Tag()
                     .name("Selection")
                     .description("Operations related to Product selection")));

@@ -17,6 +17,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import java.util.List;
 import lombok.AllArgsConstructor;
@@ -114,9 +115,20 @@ public class ProductSyncController {
                   "Optional variant key of the product to be synced, Pass if u want to sync only a specific variant",
               example = "VAR-LFXXNKDI")
           @RequestParam(required = false)
-          String variantKey) {
+          String variantKey,
+      @Pattern(
+              regexp = "master|stage|dev",
+              message = "Environment must be one of: master, stage, dev")
+          @Parameter(
+              description =
+                  "Optional Contentful Environment, Pass if u want it to be synced to a specific "
+                      + "Environment",
+              schema = @Schema(allowableValues = {"master", "stage", "dev"}),
+              example = "dev")
+          @RequestParam(required = false)
+          String environment) {
     ProductSyncResponse response =
-        productSyncServiceLegacy.sync(tenant, productKey, action, variantKey);
+        productSyncServiceLegacy.sync(tenant, productKey, action, variantKey, environment);
     return ResponseEntity.ok(response);
   }
 }

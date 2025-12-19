@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+<head>
+    <script src="https://cdn.jsdelivr.net/npm/@stoplight/elements/web-components.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stoplight/elements/styles.min.css">
+</head>
+<body>
+
+<elements-api
+        id="api"
+        apiDescriptionUrl="/v3/api-docs"
+        router="hash"
+        theme="dark"
+></elements-api>
+
+<script>
+    const genCorrelationId = () =>
+        'cid-' + Math.random().toString(36).substring(2, 10) + "-" + Date.now();
+
+    const { fetch: originalFetch } = window;
+
+    window.fetch = async (...args) => {
+        let [resource, config] = args;
+        const correlationId = genCorrelationId();
+
+        if (typeof resource === 'string') {
+            config = config || {};
+
+            const headers = new Headers(config.headers || {});
+            headers.set("X-Correlation-ID", correlationId);
+            config.headers = headers;
+
+            return originalFetch(resource, config);
+        }
+
+        if (resource instanceof Request) {
+            const clonedRequest = resource.clone();
+            clonedRequest.headers.set("X-Correlation-ID", correlationId);
+            return originalFetch(clonedRequest, config);
+        }
+
+        return originalFetch(resource, config);
+    };
+</script>
+</body>
+</html>

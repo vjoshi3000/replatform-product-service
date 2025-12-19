@@ -12,6 +12,7 @@ import com.tradeprint.product.service.models.contentful.ContentfulProduct;
 import com.tradeprint.product.service.models.response.ProductSyncResponse;
 import com.tradeprint.product.service.services.BackboneService;
 import com.tradeprint.product.service.services.contentful.ContentfulService;
+import com.tradeprint.product.service.utils.ContentfulTenantResolver;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -30,7 +31,11 @@ public class ProductSyncServiceLegacy {
   private final ConcurrentMap<String, SyncExecution> activeSyncs = new ConcurrentHashMap<>();
 
   public ProductSyncResponse sync(
-      String tenant, String productKey, ProductSyncLegacyAction action, String variantKey) {
+      String tenant,
+      String productKey,
+      ProductSyncLegacyAction action,
+      String variantKey,
+      String environment) {
     log.info(
         "Starting sync: tenant={}, productKey={}, action={}, variantKey={}",
         tenant,
@@ -54,8 +59,10 @@ public class ProductSyncServiceLegacy {
     try {
       entryIds =
           switch (action) {
-            case Publish -> publishProduct(tenant, productKey, variantKey, currentSync);
-            case Unpublish -> unpublishProduct(tenant, productKey, variantKey, currentSync);
+            case Publish -> publishProduct(
+                tenant, productKey, variantKey, currentSync, environment);
+            case Unpublish -> unpublishProduct(
+                tenant, productKey, variantKey, currentSync, environment);
           };
     } finally {
       activeSyncs.remove(syncKey, currentSync);
@@ -78,7 +85,11 @@ public class ProductSyncServiceLegacy {
   }
 
   private List<String> publishProduct(
-      String tenant, String productKey, String variantKey, SyncExecution syncExecution) {
+      String tenant,
+      String productKey,
+      String variantKey,
+      SyncExecution syncExecution,
+      String environment) {
 
     CommercetoolsProduct product = backboneService.getProductByKey(productKey, tenant);
     if (product.getMasterData() == null || product.getMasterData().getCurrent() == null) {
@@ -112,7 +123,9 @@ public class ProductSyncServiceLegacy {
 
     List<String> entryIds = new ArrayList<>();
     String productName = product.getMasterData().getCurrent().getName().get("en");
-
+    if (environment != null) {
+      tenant = ContentfulTenantResolver.resolveTenant(environment);
+    }
     for (CommercetoolsProductVariant variant : variants) {
       checkCancelled(productKey, syncExecution);
 
@@ -148,9 +161,16 @@ public class ProductSyncServiceLegacy {
   }
 
   private List<String> unpublishProduct(
-      String tenant, String productKey, String variantKey, SyncExecution syncExecution) {
-
+      String tenant,
+      String productKey,
+      String variantKey,
+      SyncExecution syncExecution,
+      String environment) {
     List<String> entryIds = new ArrayList<>();
+
+    if (environment != null) {
+      tenant = ContentfulTenantResolver.resolveTenant(environment);
+    }
 
     // Unpublish all product that match the productKey and variantKey (if provided)
     List<CDAEntry> productEntries =

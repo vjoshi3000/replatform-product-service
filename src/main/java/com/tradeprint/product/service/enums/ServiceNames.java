@@ -10,7 +10,8 @@ public enum ServiceNames {
   ALGOLIA_INDEXING_SERVICE("Algolia Indexing Service"),
   CONTENTFUL_SERVICE("Contentful Service"),
   TENANT_CONFIGURATION_SERVICE("Tenant Configuration Service"),
-  EDO_SERVICE("EDO Service");
+  EDO_SERVICE("EDO Service"),
+  LAMBDA_SERVICE("Lambda Service");
   public final String serviceName;
 
   ServiceNames(String serviceName) {

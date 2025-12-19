@@ -1,5 +1,8 @@
 FROM tradeprintdevops/java17-gradle8-awscli AS build
 
+ARG SENTRY_AUTH_TOKEN
+ENV SENTRY_AUTH_TOKEN=$SENTRY_AUTH_TOKEN
+
 WORKDIR app
 COPY . .
 COPY jfrog.properties /root/.gradle/gradle.properties

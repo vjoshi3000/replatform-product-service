@@ -42,18 +42,29 @@ cimpress:
       url: 'https://oauth.cimpress.io/'
     grant_type: client_credentials
     security:
-      ignoredRoutesList: '/swagger-ui/**,/swagger**,/v3/api-docs,/v3/api-docs/**,/health,/favicon.ico,/v0/pricing,/v0/tenants/**,/v0/validate/**'
+      ignoredRoutesList: '/swagger-ui/**,/docs,/docs/**,/swagger**,
+      /v3/api-docs,
+      /v3/api-docs/**,/health,
+      /favicon.ico,
+      /v0/pricing,/v0/tenants/**,/v0/validate/**,'
       ignoredRoutes:
         - /swagger-ui/**
         - /v0/pricing
         - /v0/validate/**
         - /v0/tenants/{tenant}/categories/**
         - /v0/tenants/{tenant}/index
+        - /docs/**
+        - /docs
         - /swagger*/**
         - /v3/api-docs/*
         - /v3/api-docs
         - /health/**
         - /favicon.ico
+
+sitemap:
+  tenant: tradeprint-prod
+  lambda:
+    url: 'https://3kcnp5ztaz5p3qoggrvfo7nzym0vafaj.lambda-url.eu-west-2.on.aws'
 
 backbone:
   url: 'https://backbone.abc.cimpress.io'

@@ -156,7 +156,7 @@ create_docker_image:
   script:
     - DOCKERTAG="${CI_COMMIT_SHORT_SHA:0:-1}-$(date +%Y%m%d%H)"
     # build docker image with providing environment variables as arguments
-    - docker build --progress=plain --build-arg client_id="$CLIENT_ID" --build-arg client_secret="$CLIENT_SECRET" --build-arg clientId="$CLIENTID" --build-arg clientSecret="$CLIENTSECRET" -t product-service .
+    - docker build --progress=plain --build-arg SENTRY_AUTH_TOKEN=$SENTRY_AUTH_TOKEN -t product-service .
     # Skip for feature branches
     - |
       if [[ "$CI_COMMIT_REF_NAME" != "main" && ! "$CI_COMMIT_REF_NAME" =~ ^feature && ! "$CI_COMMIT_REF_NAME" =~ ^hotfix ]]; then

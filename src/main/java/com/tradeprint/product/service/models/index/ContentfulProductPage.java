@@ -33,6 +33,10 @@ public class ContentfulProductPage {
     private Description searchableDescription;
     private Callout callout;
     private Image searchableImage;
+    private Integer searchableQuantityPerMinimumPrice;
+    private Integer searchableMinimumPrice;
+    private String searchableFromUnitPrice;
+    private String searchableToUnitPrice;
   }
 
   @Data

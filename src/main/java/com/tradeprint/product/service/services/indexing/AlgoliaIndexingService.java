@@ -15,6 +15,7 @@ import com.tradeprint.product.service.models.index.response.IndexServiceResponse
 import com.tradeprint.product.service.services.SlackNotificationService;
 import com.tradeprint.product.service.services.contentful.ContentfulService;
 import com.tradeprint.product.service.services.factory.AlgoliaClientFactory;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -263,15 +264,17 @@ public class AlgoliaIndexingService implements IndexingService {
   private AlgoliaProductRecord buildAlgoliaProductRecord(
       String productPageId, ContentfulProductPage productPage) {
     ContentfulProductPage.SearchableContent searchableContent = productPage.getSearchableContent();
+    AlgoliaProductRecord.AlgoliaProductRecordBuilder builder = AlgoliaProductRecord.builder();
 
-    JsonNode richText =
-        (searchableContent != null && searchableContent.getSearchableDescription() != null)
-            ? searchableContent.getSearchableDescription().getJson()
-            : null;
+    if (searchableContent != null) {
+      mapPriceFields(searchableContent, builder);
 
-    List<String> descriptionList = new ArrayList<>();
-    extractTextFromRichText(richText, descriptionList);
-    String description = String.join("\n", descriptionList).trim();
+      if (searchableContent.getSearchableDescription() != null) {
+        String formattedDesc =
+            extractDescription(searchableContent.getSearchableDescription().getJson());
+        builder.description(formattedDesc);
+      }
+    }
 
     List<Map<String, List<String>>> formattedAttributes = new ArrayList<>();
 
@@ -319,38 +322,106 @@ public class AlgoliaIndexingService implements IndexingService {
 
     String alias = searchableContent != null ? searchableContent.getSearchableAlias() : null;
 
-    return AlgoliaProductRecord.builder()
+    builder
         .objectID(productPageId)
         .path(path)
         .imageLink(imageLink)
-        .description(description)
         .attributes(formattedAttributes)
         .calloutBadge(calloutBadge)
         .productKey(
             productPage.getProduct() != null ? productPage.getProduct().getProductKey() : null)
         .displayName(productPage.getDisplayName())
-        .alias(alias)
-        .build();
+        .alias(alias);
+
+    return builder.build();
   }
 
-  private void extractTextFromRichText(JsonNode node, List<String> textParts) {
-    if (node == null) {
-      return;
+  private void mapPriceFields(
+      ContentfulProductPage.SearchableContent content,
+      AlgoliaProductRecord.AlgoliaProductRecordBuilder builder) {
+
+    if (content.getSearchableMinimumPrice() != null) {
+
+      BigDecimal priceInPounds =
+          new BigDecimal(content.getSearchableMinimumPrice()).divide(new BigDecimal(100));
+
+      String priceString;
+
+      if (content.getSearchableQuantityPerMinimumPrice() != null) {
+        priceString =
+            String.format(
+                "Qty %d From: £%.2f ex. VAT",
+                content.getSearchableQuantityPerMinimumPrice(), priceInPounds);
+      } else {
+        priceString = String.format("Starting From: £%.2f ex. VAT", priceInPounds);
+      }
+
+      builder.formattedPriceBundle(priceString);
     }
 
-    // If it's a text node, add the value
-    if (node.has("nodeType") && "text".equals(node.get("nodeType").asText())) {
+    String fromPriceStr = content.getSearchableFromUnitPrice();
+    String toPriceStr = content.getSearchableToUnitPrice();
+
+    if (fromPriceStr != null && !fromPriceStr.isEmpty()) {
+      try {
+        BigDecimal fromPrice = new BigDecimal(fromPriceStr).divide(new BigDecimal(100));
+
+        StringBuilder unitCostBuilder = new StringBuilder("Unit Cost: ");
+        unitCostBuilder.append(String.format("£%.2f", fromPrice));
+
+        if (toPriceStr != null && !toPriceStr.isEmpty() && !toPriceStr.equals(fromPriceStr)) {
+          BigDecimal toPrice = new BigDecimal(toPriceStr).divide(new BigDecimal(100));
+          unitCostBuilder.append(" - ").append(String.format("£%.2f", toPrice));
+        }
+
+        builder.formattedUnitCost(unitCostBuilder.toString());
+
+      } catch (NumberFormatException e) {
+      }
+    }
+  }
+
+  // --- Rich Text Extraction Logic ---
+
+  public String extractDescription(JsonNode richTextRoot) {
+    if (richTextRoot == null) return null;
+    StringBuilder sb = new StringBuilder();
+    extractTextRecursive(richTextRoot, sb, false);
+    return sb.toString().trim();
+  }
+
+  private void extractTextRecursive(JsonNode node, StringBuilder sb, boolean isListItem) {
+    if (node == null) return;
+
+    String nodeType = node.has("nodeType") ? node.get("nodeType").asText() : "";
+
+    if ("text".equals(nodeType)) {
       String value = node.get("value").asText();
       if (!value.trim().isEmpty()) {
-        textParts.add(value);
+        sb.append(value);
       }
       return;
     }
 
-    // If it has a content array, recursively extract text from its children
+    boolean childIsListItem = false;
+
+    if ("unordered-list".equals(nodeType)) {
+    } else if ("list-item".equals(nodeType)) {
+      sb.append("• "); // Add Bullet
+      childIsListItem = true;
+    }
+
     if (node.has("content") && node.get("content").isArray()) {
       for (JsonNode childNode : node.get("content")) {
-        extractTextFromRichText(childNode, textParts);
+        extractTextRecursive(childNode, sb, childIsListItem);
+      }
+    }
+
+    if ("paragraph".equals(nodeType)) {
+      if (isListItem) {
+        sb.append("\n");
+      } else {
+        sb.append("\n\n");
       }
     }
   }

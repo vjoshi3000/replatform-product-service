@@ -1380,6 +1380,10 @@ public class ContentfulService {
         + "      }\n"
         + "      path : slug\n"
         + "      searchableAlias\n"
+        + "      searchableQuantityPerMinimumPrice\n"
+        + "      searchableMinimumPrice\n"
+        + "      searchableFromUnitPrice\n"
+        + "      searchableToUnitPrice\n"
         + "      searchableDescription\n"
         + "      {json}\n"
         + "      callout: calloutBadgesCollection(limit: 1) {\n"
@@ -1880,7 +1884,7 @@ public class ContentfulService {
     ppagAttrEntry.setField("attributeName", LOCALE_EN_GB, PPAG_ATTRIBUTE_NAME);
     ppagAttrEntry.setField("attributeCategory", LOCALE_EN_GB, PPAG_ATTRIBUTE_CATEGORY);
     ppagAttrEntry.setField("attributeType", LOCALE_EN_GB, PPAG_ATTRIBUTE_TYPE);
-    ppagAttrEntry.setField("shouldGroupAttributeValues", LOCALE_EN_GB, true);
+    ppagAttrEntry.setField("shouldTreatAsGroupedQuantity", LOCALE_EN_GB, true);
     ppagAttrEntry.setField("attributeGroups", LOCALE_EN_GB, attributeGroupRefs);
 
     return saveAndPublishNew(tenant, ppagAttrEntry, ATTRIBUTE_CONTENT_TYPE);
@@ -2038,11 +2042,9 @@ public class ContentfulService {
 
   private boolean isValidForSync(CommercetoolsProductAttribute attribute, boolean isRuleBased) {
     String name = attribute.getName();
-    //    if ("mcpSKU___LOV".equals(name)
-    //            || "Fulfiller___LOV".equals(name)
-    //            || "Fulfiller_Location___LOV".equals(name)) {
-    //      return true;
-    //    }
+    //        if ("Prepress_Parameters_URL___LOV".equals(name)) {
+    //          return false;
+    //        }
 
     if (isRuleBased) {
       return attribute.isSelectable();

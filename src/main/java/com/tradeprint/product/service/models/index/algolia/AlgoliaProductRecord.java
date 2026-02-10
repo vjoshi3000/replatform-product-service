@@ -1,6 +1,7 @@
 package com.tradeprint.product.service.models.index.algolia;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 import java.util.Map;
 import lombok.AllArgsConstructor;
@@ -19,6 +20,7 @@ public class AlgoliaProductRecord {
   private String path;
   private String imageLink;
   private String description;
+  private JsonNode descriptionJson;
   private List<String> categories;
   private List<Map<String, List<String>>> attributes;
   private CalloutBadge calloutBadge;

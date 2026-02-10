@@ -273,6 +273,7 @@ public class AlgoliaIndexingService implements IndexingService {
         String formattedDesc =
             extractDescription(searchableContent.getSearchableDescription().getJson());
         builder.description(formattedDesc);
+        builder.descriptionJson(searchableContent.getSearchableDescription().getJson());
       }
     }
 

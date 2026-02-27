@@ -27,6 +27,10 @@ public class AlgoliaProductRecord {
   private String productKey;
   private String alias;
   private String displayName;
+  private Integer minimumPrice;
+  private String fromUnitPrice;
+  private String toUnitPrice;
+  private Integer quantityPerMinimumPrice;
   private String formattedPriceBundle;
   private String formattedUnitCost;
 }

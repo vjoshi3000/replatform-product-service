@@ -35,8 +35,8 @@ public class ContentfulProductPage {
     private Image searchableImage;
     private Integer searchableQuantityPerMinimumPrice;
     private Integer searchableMinimumPrice;
-    private String searchableFromUnitPrice;
-    private String searchableToUnitPrice;
+    private Integer searchableFromUnitPrice;
+    private Integer searchableToUnitPrice;
   }
 
   @Data

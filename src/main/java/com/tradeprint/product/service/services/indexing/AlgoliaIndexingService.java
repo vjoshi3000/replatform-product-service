@@ -15,7 +15,6 @@ import com.tradeprint.product.service.models.index.response.IndexServiceResponse
 import com.tradeprint.product.service.services.SlackNotificationService;
 import com.tradeprint.product.service.services.contentful.ContentfulService;
 import com.tradeprint.product.service.services.factory.AlgoliaClientFactory;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -341,45 +340,10 @@ public class AlgoliaIndexingService implements IndexingService {
       ContentfulProductPage.SearchableContent content,
       AlgoliaProductRecord.AlgoliaProductRecordBuilder builder) {
 
-    if (content.getSearchableMinimumPrice() != null) {
-
-      BigDecimal priceInPounds =
-          new BigDecimal(content.getSearchableMinimumPrice()).divide(new BigDecimal(100));
-
-      String priceString;
-
-      if (content.getSearchableQuantityPerMinimumPrice() != null) {
-        priceString =
-            String.format(
-                "Qty %d From: £%.2f ex. VAT",
-                content.getSearchableQuantityPerMinimumPrice(), priceInPounds);
-      } else {
-        priceString = String.format("Starting From: £%.2f ex. VAT", priceInPounds);
-      }
-
-      builder.formattedPriceBundle(priceString);
-    }
-
-    String fromPriceStr = content.getSearchableFromUnitPrice();
-    String toPriceStr = content.getSearchableToUnitPrice();
-
-    if (fromPriceStr != null && !fromPriceStr.isEmpty()) {
-      try {
-        BigDecimal fromPrice = new BigDecimal(fromPriceStr).divide(new BigDecimal(100));
-
-        StringBuilder unitCostBuilder = new StringBuilder("Unit Cost: ");
-        unitCostBuilder.append(String.format("£%.2f", fromPrice));
-
-        if (toPriceStr != null && !toPriceStr.isEmpty() && !toPriceStr.equals(fromPriceStr)) {
-          BigDecimal toPrice = new BigDecimal(toPriceStr).divide(new BigDecimal(100));
-          unitCostBuilder.append(" - ").append(String.format("£%.2f", toPrice));
-        }
-
-        builder.formattedUnitCost(unitCostBuilder.toString());
-
-      } catch (NumberFormatException e) {
-      }
-    }
+    builder.minimumPrice(content.getSearchableMinimumPrice());
+    builder.quantityPerMinimumPrice(content.getSearchableQuantityPerMinimumPrice());
+    builder.fromUnitPrice(content.getSearchableFromUnitPrice());
+    builder.toUnitPrice(content.getSearchableToUnitPrice());
   }
 
   // --- Rich Text Extraction Logic ---

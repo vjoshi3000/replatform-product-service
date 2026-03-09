@@ -1,6 +1,7 @@
 package com.tradeprint.product.service.models.commercetools;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import java.util.Map;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,6 +16,8 @@ public class CommercetoolsProduct {
   private String id;
   private Long version;
   private String key;
+  private String mcpProductName;
   private CommercetoolsProductMasterData masterData;
   private boolean ruleBased;
+  private Map<String, String> categories;
 }

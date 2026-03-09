@@ -8,7 +8,7 @@ import retrofit2.http.Header;
 import retrofit2.http.Path;
 
 public interface BackboneClient {
-  @GET("products/v2/products/{productKey}/normalized/expanded")
+  @GET("products/v2/products/{productKey}/normalized/expanded?cached=true&variantId=1&staged=false")
   Call<CommercetoolsProduct> getExpandedProduct(
       @Path("productKey") String productKey, @Header("x-tenant") String tenant);
 

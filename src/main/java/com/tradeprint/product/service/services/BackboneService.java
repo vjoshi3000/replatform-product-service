@@ -39,4 +39,15 @@ public class BackboneService {
 
     return response.body();
   }
+
+  @SneakyThrows
+  public CommercetoolsProduct getExpandedProductSelection(String productKey, String tenant) {
+    Response<CommercetoolsProduct> response =
+        backboneClient.getExpandedProduct(productKey, tenant).execute();
+    retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
+        response,
+        BACKBONE_SERVICE,
+        "Failed to fetch expanded product from backbone by key " + productKey);
+    return response.body();
+  }
 }

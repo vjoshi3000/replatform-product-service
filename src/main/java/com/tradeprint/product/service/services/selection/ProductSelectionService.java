@@ -4,12 +4,19 @@ import static com.tradeprint.product.service.constant.CommonConstant.FULLY_RESOL
 import static com.tradeprint.product.service.constant.CommonConstant.UNRESOLVED;
 
 import com.tradeprint.product.service.clients.retrofit.ProductSelectorApiClient;
+import com.tradeprint.product.service.models.commercetools.Category;
+import com.tradeprint.product.service.models.commercetools.CommercetoolsProduct;
+import com.tradeprint.product.service.models.commercetools.CommercetoolsProductData;
 import com.tradeprint.product.service.models.product.selection.ProductSelectorRequest;
 import com.tradeprint.product.service.models.product.selection.ProductSelectorResponse;
 import com.tradeprint.product.service.models.product.selection.ProductSelectorResponse.Attribute;
+import com.tradeprint.product.service.services.BackboneService;
+import com.tradeprint.product.service.services.CategoryService;
 import java.io.IOException;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,6 +31,8 @@ public class ProductSelectionService {
   // Endpoint.
 
   private final ProductSelectorApiClient productSelectorApiClient;
+  private final BackboneService backboneService;
+  private final CategoryService categoryService;
 
   public ProductSelectorResponse validateProductSelection(
       String productKey, String productVersion, ProductSelectorRequest request) {
@@ -57,6 +66,47 @@ public class ProductSelectionService {
     } catch (IOException e) {
       log.error("Error occurred: {}", e.getMessage());
       throw new RuntimeException("Failed to validate Selections", e);
+    }
+  }
+
+  public CommercetoolsProduct expandedProductSelection(String productKey, String tenant) {
+    CommercetoolsProduct product = backboneService.getExpandedProductSelection(productKey, tenant);
+    String categoryId = extractCategoryId(product);
+
+    if (categoryId == null) {
+      log.info("No categoryId found for productKey: {}", productKey);
+      return product;
+    }
+
+    Category[] categories = categoryService.getCategoryWithAncestors(tenant, categoryId);
+
+    if (categories == null || categories.length == 0) {
+      log.info("No categories found for categoryId: {}", categoryId);
+      return product;
+    }
+
+    Map<String, String> categoriesMap = new LinkedHashMap<>();
+    int counter = 1;
+    for (Category category : categories) {
+      categoriesMap.put("category" + counter, category.getLocaleName("en"));
+      counter++;
+    }
+    product.setCategories(categoriesMap);
+
+    return product;
+  }
+
+  private String extractCategoryId(CommercetoolsProduct product) {
+    try {
+      List<CommercetoolsProductData.Category> categories =
+          product.getMasterData().getCurrent().getCategories();
+      if (categories == null || categories.isEmpty()) {
+        return null;
+      }
+      return categories.get(0).getId();
+    } catch (Exception e) {
+      log.error("Error extracting categoryId from expanded response", e);
+      return null;
     }
   }
 }

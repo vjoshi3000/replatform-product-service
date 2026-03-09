@@ -21,11 +21,19 @@ public class CommercetoolsProductData {
 
   private List<CommercetoolsProductVariant> variants;
 
+  private List<Category> categories;
+
   public List<CommercetoolsProductVariant> getAllVariants() {
     List<CommercetoolsProductVariant> nonMaster = getVariants();
     List<CommercetoolsProductVariant> allVariants = new ArrayList<>(1 + nonMaster.size());
     allVariants.add(getMasterVariant());
     allVariants.addAll(nonMaster);
     return allVariants;
+  }
+
+  @Data
+  public static class Category {
+    private String typeId;
+    private String id;
   }
 }

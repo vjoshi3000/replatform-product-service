@@ -95,6 +95,7 @@ public class ContentfulService {
   private final ContentfulClient contentfulClient;
   private final RetrofitResponseCodeHandler responseCodeHandler;
   private final ContentfulEntryService contentfulEntryService;
+
   /**
    * Queries a Contentful entry by its ID for a specific tenant.
    *
@@ -736,6 +737,7 @@ public class ContentfulService {
     responseCodeHandler.throwErrorIfResponseNotOk(
         response, CONTENTFUL_SERVICE, "Failed To publish Bulk entry into contentful.");
   }
+
   /**
    * Recovery method for {@link #bulkPublishEntries(List, String)} triggered when all retry attempts
    * fail.

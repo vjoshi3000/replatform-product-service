@@ -21,6 +21,9 @@ public class SitemapDataResponse {
   @Schema(description = "List of Informational page URLs (e.g., About Us, Contact)")
   private List<PageItem> informational;
 
+  @Schema(description = "Home page URL")
+  private List<PageItem> homePage;
+
   @Data
   @Builder
   @Schema(description = "Details of a single page entry for the sitemap")

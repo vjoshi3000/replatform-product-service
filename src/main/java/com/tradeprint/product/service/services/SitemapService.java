@@ -1,5 +1,8 @@
 package com.tradeprint.product.service.services;
 
+import static com.tradeprint.product.service.constant.SitemapConstant.DUMMY;
+import static com.tradeprint.product.service.constant.SitemapConstant.NO_INDEX;
+import static com.tradeprint.product.service.constant.SitemapConstant.TEST;
 import static com.tradeprint.product.service.enums.ServiceNames.CONTENTFUL_SERVICE;
 import static com.tradeprint.product.service.enums.ServiceNames.LAMBDA_SERVICE;
 
@@ -39,13 +42,15 @@ public class SitemapService {
     List<SitemapItem> products = new ArrayList<>();
     List<SitemapItem> categories = new ArrayList<>();
     List<SitemapItem> infos = new ArrayList<>();
+    List<SitemapItem> homePage = new ArrayList<>();
 
-    fetchAllPagesFromContentful(products, categories, infos);
+    fetchAllPagesFromContentful(products, categories, infos, homePage);
 
     return SitemapDataResponse.builder()
         .products(mapToPageItems(products))
         .categories(mapToPageItems(categories))
         .informational(mapToPageItems(infos))
+        .homePage(mapToPageItems(homePage))
         .build();
   }
 
@@ -80,18 +85,18 @@ public class SitemapService {
       log.info("Excluding page with null seoRobots. Slug: {}", item.getSlug());
       return false;
     }
-    if (item.getSeoRobots().contains("noindex")) {
+    if (item.getSeoRobots().contains(NO_INDEX)) {
       return false;
     }
 
-    if (item.getTags() != null && item.getTags().contains("test")) {
+    if (item.getTags() != null && item.getTags().contains(TEST)) {
       log.info("Excluding page with 'test' tag. Slug: {}", item.getSlug());
       return false;
     }
 
     if (item.getName() != null) {
       String lowerName = item.getName().toLowerCase();
-      if (lowerName.contains("test") || lowerName.contains("dummy")) {
+      if (lowerName.contains(TEST) || lowerName.contains(DUMMY)) {
         return false;
       }
     }
@@ -107,7 +112,10 @@ public class SitemapService {
 
   @SneakyThrows
   private void fetchAllPagesFromContentful(
-      List<SitemapItem> products, List<SitemapItem> categories, List<SitemapItem> infos) {
+      List<SitemapItem> products,
+      List<SitemapItem> categories,
+      List<SitemapItem> infos,
+      List<SitemapItem> homePage) {
 
     int skip = 0;
     boolean hasMore = true;
@@ -126,8 +134,11 @@ public class SitemapService {
                   + "  informationalPageCollection(limit: %d, skip: %d) { "
                   + "    items { slug name sys { publishedAt } seo { seoRobots } contentfulMetadata { tags { id } } } "
                   + "  } "
+                  + "  homePageCollection(limit: %d, skip: %d) { "
+                  + "    items { name sys { publishedAt } seo { seoRobots } contentfulMetadata { tags { id } } } "
+                  + "  } "
                   + "}",
-              BATCH_SIZE, skip, BATCH_SIZE, skip, BATCH_SIZE, skip);
+              BATCH_SIZE, skip, BATCH_SIZE, skip, BATCH_SIZE, skip, BATCH_SIZE, skip);
 
       Response<ContentfulSitemapResponse> response =
           contentfulClient.fetchSitemapData(tenant, query).execute();
@@ -141,6 +152,7 @@ public class SitemapService {
       products.addAll(data.getProductPages());
       categories.addAll(data.getCategoryPages());
       infos.addAll(data.getInformationalPages());
+      homePage.addAll(data.getHomePage());
 
       if (data.getProductPages().isEmpty()
           && data.getCategoryPages().isEmpty()

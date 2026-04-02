@@ -13,6 +13,7 @@ public class ContentfulSitemapResponse {
   private List<SitemapItem> productPages = new ArrayList<>();
   private List<SitemapItem> categoryPages = new ArrayList<>();
   private List<SitemapItem> informationalPages = new ArrayList<>();
+  private List<SitemapItem> homePage = new ArrayList<>();
 
   @Data
   public static class SitemapItem {

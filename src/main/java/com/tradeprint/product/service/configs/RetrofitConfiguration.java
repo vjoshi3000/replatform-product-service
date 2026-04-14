@@ -17,6 +17,7 @@ import com.tradeprint.product.service.clients.retrofit.LambdaClient;
 import com.tradeprint.product.service.clients.retrofit.ProductConfigurationClient;
 import com.tradeprint.product.service.clients.retrofit.ProductOrchestrationClient;
 import com.tradeprint.product.service.clients.retrofit.ProductSelectorApiClient;
+import com.tradeprint.product.service.clients.retrofit.RecommenderClient;
 import com.tradeprint.product.service.clients.retrofit.SlackApiClient;
 import com.tradeprint.product.service.clients.retrofit.WebsitePricingServiceClient;
 import com.tradeprint.product.service.interceptors.BackboneAuthInterceptor;
@@ -26,6 +27,7 @@ import com.tradeprint.product.service.interceptors.CtoolsAuthInterceptor;
 import com.tradeprint.product.service.interceptors.LambdaAuthInterceptor;
 import com.tradeprint.product.service.interceptors.OkhttpInterceptor;
 import com.tradeprint.product.service.interceptors.OutgoingRequestCorrelationIdInterceptor;
+import com.tradeprint.product.service.interceptors.RecommenderAuthInterceptor;
 import com.tradeprint.product.service.models.commercetools.Category;
 import com.tradeprint.product.service.models.contentful.ContentfulEntry;
 import com.tradeprint.product.service.models.contentful.ContentfulProduct;
@@ -94,6 +96,14 @@ public class RetrofitConfiguration {
   }
 
   @Bean
+  RecommenderClient provideRecommenderServiceClient(
+      @Value("${recommender-service.url}") String url,
+      RecommenderAuthInterceptor recommenderAuthInterceptor) {
+    return createRetrofit(url, createHttpClient(recommenderAuthInterceptor))
+        .create(RecommenderClient.class);
+  }
+
+  @Bean
   CommercetoolsOauthClient provideCommercetoolsOauthClient(
       @Value("${commercetools.auth.url}") String url) {
     return createRetrofit(url, createHttpClient()).create(CommercetoolsOauthClient.class);
@@ -109,10 +119,10 @@ public class RetrofitConfiguration {
 
   @Bean
   BackboneClient provideBackboneClient(
-      BackboneAuthInterceptor coreAuthInterceptor,
+      BackboneAuthInterceptor backboneAuthInterceptor,
       ObjectMapper mapper,
       @Value("${backbone.url}") String backboneUrl) {
-    return createRetrofit(backboneUrl, createHttpClient(coreAuthInterceptor))
+    return createRetrofit(backboneUrl, createHttpClient(backboneAuthInterceptor))
         .create(BackboneClient.class);
   }
 

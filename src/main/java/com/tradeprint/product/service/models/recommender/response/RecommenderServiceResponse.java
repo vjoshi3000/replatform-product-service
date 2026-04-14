@@ -14,8 +14,6 @@ import lombok.NoArgsConstructor;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class RecommenderServiceResponse {
 
-  @Schema(
-      description = "Additional information or error message",
-      example = "Success")
+  @Schema(description = "Additional information or error message", example = "Success")
   private String message;
 }

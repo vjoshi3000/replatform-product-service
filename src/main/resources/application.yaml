@@ -53,6 +53,7 @@ cimpress:
         - /v0/validate/**
         - /v0/tenants/{tenant}/categories/**
         - /v0/tenants/{tenant}/index
+        - /v0/tenants/{tenant}/recommender
         - /docs/**
         - /docs
         - /swagger*/**
@@ -90,6 +91,10 @@ contentful:
     url: https://api.contentful.com
   graphql:
     url: https://graphql.contentful.com/
+recommender-service:
+    url: 'https://personalize.mat.cimpress.io/'
+    lob: 'tp'
+    tenant: 'tradeprint'
 
 algolia:
   indexing:

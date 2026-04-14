@@ -2,6 +2,7 @@ package com.tradeprint.product.service.services.contentful;
 
 import static com.tradeprint.product.service.constant.ContentfulConstant.ATTRIBUTE_CONTENT_TYPE;
 import static com.tradeprint.product.service.constant.ContentfulConstant.ATTRIBUTE_VALUE_CONTENT_TYPE;
+import static com.tradeprint.product.service.constant.ContentfulConstant.CATEGORY_PAGE_CONTENT_TYPE;
 import static com.tradeprint.product.service.constant.ContentfulConstant.LOCALE_EN_GB;
 import static com.tradeprint.product.service.constant.ContentfulConstant.PRODUCT_CONTENT_TYPE;
 import static com.tradeprint.product.service.constant.ContentfulConstant.PRODUCT_PAGE_CONTENT_TYPE;
@@ -124,6 +125,99 @@ public class ContentfulService {
         response, CONTENTFUL_SERVICE, "Failed to query Entry from Contentful.");
     String jsonString = response.body().string();
     return new JSONObject(jsonString);
+  }
+
+  /**
+   * Queries a Contentful entry by its ID and content type for a specific tenant.
+   *
+   * <p>This method provides a flexible way to query any content type in Contentful, unlike the
+   * hardcoded product page query. It builds a dynamic GraphQL query based on the specified content
+   * type and entry ID.
+   *
+   * <p>If all retry attempts fail, the {@link #recoverQueryEntryByContentType(Exception, String,
+   * String, String)} method is invoked.
+   *
+   * @param entryId the ID of the entry to query
+   * @param contentType the content type to query (e.g., "productPage" and "categoryPage")
+   * @param tenant the tenant for which the entry is being queried
+   * @return a {@link JSONObject} representing the queried Contentful entry
+   * @throws RateLimitExceededException if rate limiting persists beyond retries
+   * @throws BusinessException for unexpected or business-related errors
+   */
+  @Retryable(
+      retryFor = {RateLimitExceededException.class},
+      maxAttempts = 5,
+      backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 16000))
+  @SneakyThrows
+  public JSONObject queryEntryByContentType(String entryId, String contentType, String tenant) {
+
+    String query = "";
+
+    if (contentType.equals(PRODUCT_PAGE_CONTENT_TYPE)) {
+      query = buildProductPageQuery(entryId);
+    } else if (contentType.equals(CATEGORY_PAGE_CONTENT_TYPE)) {
+      query = buildCategoryPageQuery(entryId);
+    }
+
+    Response<ResponseBody> response = contentfulGraphqlClient.fetchEntry(tenant, query).execute();
+    if (response.code() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+      throw new RateLimitExceededException(
+          "Failed to query entry by content type. Contentful rate limit exceeded");
+    }
+    responseCodeHandler.throwErrorIfResponseNotOk(
+        response, CONTENTFUL_SERVICE, "Failed to query Entry by content type from Contentful.");
+    String jsonString = response.body().string();
+    return new JSONObject(jsonString);
+  }
+
+  /**
+   * Recovery method for {@link #queryEntryByContentType(String, String, String)} when all retry
+   * attempts fail.
+   *
+   * @param e the exception that caused the retry to fail
+   * @param entryId the ID of the entry that was being queried
+   * @param contentType the content type that was being queried
+   * @param tenant the tenant for which the entry was being queried
+   * @return never returns normally — always throws a {@link BusinessException}
+   * @throws BusinessException indicating either too many requests or an internal server error
+   */
+  @Recover
+  public JSONObject recoverQueryEntryByContentType(
+      Exception e, String entryId, String contentType, String tenant) {
+    if (e instanceof RateLimitExceededException) {
+      log.error("Failed to query entry by content type after retries");
+      throw new BusinessException(
+          ErrorCode.TOO_MANY_REQUESTS,
+          "Failed to query entry by content type after retries: "
+              + e.getMessage()
+              + " EntryId: "
+              + entryId
+              + ", ContentType: "
+              + contentType
+              + ", Tenant: "
+              + tenant);
+
+    } else if (e instanceof BusinessException) {
+      throw (BusinessException) e;
+    } else {
+      log.error(
+          "Unexpected error while querying entry by content type - Tenant: {}, EntryId: {}, ContentType: {}, Error: {}",
+          tenant,
+          entryId,
+          contentType,
+          e.getMessage(),
+          e);
+      throw new BusinessException(
+          ErrorCode.SERVER_ERROR,
+          "Unexpected error during querying of contentful entry by content type: "
+              + e.getMessage()
+              + " EntryId: "
+              + entryId
+              + ", ContentType: "
+              + contentType
+              + ", Tenant: "
+              + tenant);
+    }
   }
 
   /**
@@ -1376,6 +1470,59 @@ public class ContentfulService {
         + "        }\n"
         + "      }\n"
         + "    }\n"
+        + "    searchableContent {\n"
+        + "      searchableImage {\n"
+        + "        url\n"
+        + "      }\n"
+        + "      path : slug\n"
+        + "      searchableAlias\n"
+        + "      searchableQuantityPerMinimumPrice\n"
+        + "      searchableMinimumPrice\n"
+        + "      searchableFromUnitPrice\n"
+        + "      searchableToUnitPrice\n"
+        + "      searchableDescription\n"
+        + "      {json}\n"
+        + "      callout: calloutBadgesCollection(limit: 1) {\n"
+        + "        items {\n"
+        + "          name\n"
+        + "          badgeText\n"
+        + "          badgePromotionStartDate\n"
+        + "          badgePromotionEndDate\n"
+        + "          badgeColorVariant\n"
+        + "        }\n"
+        + "      }\n"
+        + "    }\n"
+        + "  }\n"
+        + "}\n";
+  }
+
+  /**
+   * Builds a GraphQL query string to retrieve details for a specific Category Page entry in
+   * Contentful.
+   *
+   * <p>The generated query fetches the following fields for the given entry ID:
+   *
+   * <ul>
+   *   <li>{@code name} (as {@code displayName})
+   *   <li>{@code alias} (as {@code path})
+   *   <li>{@code searchableImage.url} (as {@code image})
+   *   <li>{@code product.productKey}
+   *   <li>SEO fields: {@code seoRobots}, {@code seoDescription}
+   *   <li>{@code searchableDescription.json} (as {@code description})
+   *   <li>First item from {@code calloutBadgesCollection}, including fields like {@code name},
+   *       {@code badgeText}, etc.
+   * </ul>
+   *
+   * The locale is hardcoded to {@code en-GB}.
+   *
+   * @param entryId the Contentful entry ID of the Product Page
+   * @return a String containing the GraphQL query
+   */
+  private String buildCategoryPageQuery(String entryId) {
+    return "query {\n"
+        + "  CategoryPage: categoryPage(id: \""
+        + entryId
+        + "\", locale: \"en-GB\") {\n"
         + "    searchableContent {\n"
         + "      searchableImage {\n"
         + "        url\n"

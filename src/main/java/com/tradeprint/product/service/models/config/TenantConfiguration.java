@@ -34,4 +34,7 @@ public class TenantConfiguration {
   private String backboneClientSecret;
 
   private String sitemapSecret;
+
+  // Recommender replated configuration
+  private String recommenderBaseUrl;
 }

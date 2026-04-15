@@ -322,6 +322,9 @@ public class AlgoliaIndexingService implements IndexingService {
 
     String alias = searchableContent != null ? searchableContent.getSearchableAlias() : null;
 
+    Integer popularity =
+        productPage.getProduct() != null ? productPage.getProduct().getPopularityIndex() : null;
+
     builder
         .objectID(productPageId)
         .path(path)
@@ -331,7 +334,8 @@ public class AlgoliaIndexingService implements IndexingService {
         .productKey(
             productPage.getProduct() != null ? productPage.getProduct().getProductKey() : null)
         .displayName(productPage.getDisplayName())
-        .alias(alias);
+        .alias(alias)
+        .popularity(popularity);
 
     return builder.build();
   }

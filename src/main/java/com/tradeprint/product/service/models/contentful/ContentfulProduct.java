@@ -17,6 +17,8 @@ public class ContentfulProduct {
 
   private String variantId;
 
+  private Integer popularityIndex;
+
   private List<ProductAttribute> attributes;
 
   @Getter

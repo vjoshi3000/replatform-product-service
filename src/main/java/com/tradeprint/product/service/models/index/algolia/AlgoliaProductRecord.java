@@ -33,4 +33,5 @@ public class AlgoliaProductRecord {
   private Integer quantityPerMinimumPrice;
   private String formattedPriceBundle;
   private String formattedUnitCost;
+  private Integer popularity;
 }

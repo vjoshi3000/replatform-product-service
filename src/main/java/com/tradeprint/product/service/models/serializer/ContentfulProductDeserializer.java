@@ -31,6 +31,7 @@ public class ContentfulProductDeserializer extends JsonDeserializer<ContentfulPr
     product.setVariantKey(productNode.path("variantKey").asText(null));
     product.setVariantId(productNode.path("variantId").asText(null));
     product.setProductVersion(productNode.path("productVersion").asText(null));
+    product.setPopularityIndex(productNode.path("popularityIndex").asInt());
 
     List<ContentfulProduct.ProductAttribute> attributes = new ArrayList<>();
     JsonNode attrsCollection =

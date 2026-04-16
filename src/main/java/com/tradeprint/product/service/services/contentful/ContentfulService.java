@@ -1453,6 +1453,7 @@ public class ContentfulService {
         + "seo { seoRobots seoDescription } "
         + "    product {\n"
         + "      productKey\n"
+        + "      popularityIndex\n"
         + "      attributesCollection {\n"
         + "        attribute: items{\n"
         + "    sys { id }\n"

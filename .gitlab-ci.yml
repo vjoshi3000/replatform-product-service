@@ -43,42 +43,91 @@ image: registry.gitlab.com/tradeprint/replatform/one:java17-gradle8-awscli
     - setup_argocd
     - git config --global user.email "$GIT_USER_EMAIL"
     - git config --global user.name "$GIT_USER_NAME"
+
 .deploy_base_product:
   extends: .deploy_base
   script:
     - DOCKERTAG=${DOCKERTAG:-$(cat dockertag.txt)}
+    - echo $DOCKERTAG
     - aws eks --region $AWS_REGION update-kubeconfig --name $EKS_CLUSTER
     - argocd login $ARGOCD_SERVER --username admin --password $ARGOCD_PASS --insecure
     - git clone -b $GIT_BRANCH https://gitlab3000:$CD_GITLAB_TOKEN@gitlab.com/Tradeprint/replatform/infrastructure/argocd-pipelines.git
     - cd argocd-pipelines/replatform-backend-$APP_ENV-product-service
-    - argocd app get replatform-backend-$APP_ENV-product-service
 
-    # Implement blue-green deployment
+    # Install yq
+    - wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+    - chmod +x /usr/local/bin/yq
+
     - |
       current_dep=$(kubectl describe service $SERVICE_NAME -n backend | grep "Selector:" | awk '{print $2}' | cut -d'=' -f2 | cut -d'-' -f1)
-      echo "current deployment = ${current_dep}"
+      echo "Current active deployment: ${current_dep}"
       inactive_dep=$([ "$current_dep" == "blue" ] && echo "green" || echo "blue")
-      
-      # Update inactive deployment
-      sed -i "/- name: ${inactive_dep}-$ENV-backend/{n;s|image:.*|image: $ECR_REGISTRY/$ECR_REPOSITORY:$CI_COMMIT_REF_NAME-product-$DOCKERTAG|}" deployment.yaml
-      git add . && git commit -m "Update deployment image for ${current_dep} environment" && git push origin $GIT_BRANCH -o ci.skip
-      
-      # Sync and scale
+      echo "Updating inactive deployment: ${inactive_dep}"
+
+      NEW_IMAGE="$ECR_REGISTRY/$ECR_REPOSITORY:$CI_COMMIT_REF_NAME-product-$DOCKERTAG"
+      echo "New image: $NEW_IMAGE"
+
+      # Use yq to safely update only the matching container's image - fully indentation-safe
+      yq e "
+        (.items[] | select(.metadata.name == \"${inactive_dep}-${ENV}-backend-product-deployment\")
+        .spec.template.spec.containers[] | select(.name == \"${inactive_dep}-${ENV}-backend\")
+        .image) = \"$NEW_IMAGE\"
+      " -i deployment.yaml
+
+      # Abort immediately if deployment.yaml was not changed
+      if git diff --quiet deployment.yaml; then
+        echo "❌ ERROR: deployment.yaml was NOT modified. yq pattern did not match."
+        echo "--- Container names found in deployment.yaml ---"
+        yq e '.spec.template.spec.containers[].name' deployment.yaml
+        echo "--- Expected container name: ${inactive_dep}-${ENV}-backend ---"
+        exit 1
+      fi
+
+      git add deployment.yaml
+      git commit -m "Update ${inactive_dep} image to $DOCKERTAG"
+      git push origin $GIT_BRANCH -o ci.skip
+
+      # Sync ArgoCD and scale up inactive deployment
       argocd app sync replatform-backend-$APP_ENV-product-service
-      kubectl -n backend scale deployment.apps/${inactive_dep}-$ENV-backend-product-deployment --replicas=1
-      
-      # Wait for healthy status and switch traffic
+      kubectl -n backend scale deployment.apps/${inactive_dep}-${ENV}-backend-product-deployment --replicas=1
+
+      # Wait for healthy with timeout
+      TIMEOUT=60
+      ELAPSED=0
       while true; do
-        if [[ $(argocd app get replatform-backend-$APP_ENV-product-service | awk '/Health Status:/ {print $3}') == "Healthy" ]]; then
+        HEALTH=$(argocd app get replatform-backend-$APP_ENV-product-service | awk '/Health Status:/ {print $3}')
+        echo "Health: $HEALTH (${ELAPSED}/${TIMEOUT} checks)"
+
+        if [[ "$HEALTH" == "Healthy" ]]; then
           sleep 10
-          sed -i "s/${current_dep}/${inactive_dep}/" service.yaml hpa_backend.yaml
-          git add . && git commit -m "Updated service to ${inactive_dep}" && git push origin $GIT_BRANCH -o ci.skip
+
+          # Switch service and HPA to inactive (now updated) deployment
+          sed -i "s/${current_dep}/${inactive_dep}/g" service.yaml hpa_backend.yaml
+
+          if git diff --quiet service.yaml hpa_backend.yaml; then
+            echo "❌ ERROR: service.yaml/hpa_backend.yaml were not modified. Traffic switch aborted."
+            exit 1
+          fi
+
+          git add service.yaml hpa_backend.yaml
+          git commit -m "Switch traffic from ${current_dep} to ${inactive_dep}"
+          git push origin $GIT_BRANCH -o ci.skip
+
           argocd app sync replatform-backend-$APP_ENV-product-service
-          kubectl -n backend scale deployment.apps/${current_dep}-$ENV-backend-product-deployment --replicas=0
+          kubectl -n backend scale deployment.apps/${current_dep}-${ENV}-backend-product-deployment --replicas=0
+          echo "✅ Successfully switched traffic to ${inactive_dep} with image $DOCKERTAG"
           break
+        fi
+
+        ELAPSED=$((ELAPSED + 1))
+        if [[ $ELAPSED -ge $TIMEOUT ]]; then
+          echo "❌ ERROR: Timed out after $((TIMEOUT * 5))s waiting for Healthy status. Rolling back scale."
+          kubectl -n backend scale deployment.apps/${inactive_dep}-${ENV}-backend-product-deployment --replicas=0
+          exit 1
         fi
         sleep 5
       done
+
 .rollback_base_product:
   extends: .deploy_base
   script:

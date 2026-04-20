@@ -5,6 +5,7 @@ import com.tradeprint.product.service.models.recommender.request.AddRecommenderR
 import com.tradeprint.product.service.models.recommender.response.RecommenderServiceResponse;
 import com.tradeprint.product.service.services.recommender.RecommenderService;
 import com.tradeprint.product.service.utils.ContentfulTenantResolver;
+import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -119,6 +120,7 @@ public class RecommenderController {
             description = "Internal Server error",
             content = @Content(mediaType = "application/json"))
       })
+  @Hidden
   @PostMapping("/recommender/sync-all")
   public ResponseEntity<RecommenderServiceResponse> syncAllProductAndCategoryPages(
       @RequestBody @Valid EnvironmentRequest request) {

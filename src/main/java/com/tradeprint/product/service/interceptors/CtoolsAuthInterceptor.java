@@ -1,5 +1,11 @@
 package com.tradeprint.product.service.interceptors;
 
+import static com.tradeprint.product.service.constant.AuthConstant.AUTHORIZATION;
+import static com.tradeprint.product.service.constant.AuthConstant.AUTHORIZATION_BASIC_PREFIX;
+import static com.tradeprint.product.service.constant.AuthConstant.AUTHORIZATION_BEARER_PREFIX;
+import static com.tradeprint.product.service.constant.AuthConstant.CLIENT_CREDENTIALS;
+import static com.tradeprint.product.service.constant.CommonConstant.DEFAULT;
+
 import com.tradeprint.product.service.clients.retrofit.CommercetoolsOauthClient;
 import com.tradeprint.product.service.models.auth.CommercetoolsAuthToken;
 import com.tradeprint.product.service.models.config.TenantConfiguration;
@@ -26,7 +32,6 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class CtoolsAuthInterceptor implements Interceptor {
 
-  private static final String AUTHORIZATION = "Authorization";
   private final Cache<String, String> tenantCommercetoolTokenCache;
   private final TenantConfigurationService tenantConfigurationService;
   private final CommercetoolsOauthClient commercetoolsOauthClient;
@@ -67,7 +72,7 @@ public class CtoolsAuthInterceptor implements Interceptor {
     Request newRequest =
         request
             .newBuilder()
-            .addHeader(AUTHORIZATION, "Bearer " + commercetoolToken)
+            .addHeader(AUTHORIZATION, AUTHORIZATION_BEARER_PREFIX + commercetoolToken)
             .url(newUrl.toString())
             .build();
 
@@ -82,7 +87,7 @@ public class CtoolsAuthInterceptor implements Interceptor {
       newRequest =
           request
               .newBuilder()
-              .addHeader(AUTHORIZATION, "Bearer " + commercetoolToken)
+              .addHeader(AUTHORIZATION, AUTHORIZATION_BEARER_PREFIX + commercetoolToken)
               .url(newUrl.toString())
               .build();
       response = chain.proceed(newRequest);
@@ -103,11 +108,11 @@ public class CtoolsAuthInterceptor implements Interceptor {
         tenantConfigurationService.getTenantConfiguration(tenant).getCtoolsSecret();
     String credentials = clientId + ":" + clientSecret;
     String base64EncodedCredentials = Base64.getEncoder().encodeToString(credentials.getBytes());
-    String authorizationHeader = "Basic " + base64EncodedCredentials;
+    String authorizationHeader = AUTHORIZATION_BASIC_PREFIX + base64EncodedCredentials;
 
     CommercetoolsAuthToken response =
         commercetoolsOauthClient
-            .getCtoolsAuthToken("client_credentials", authorizationHeader)
+            .getCtoolsAuthToken(CLIENT_CREDENTIALS, authorizationHeader)
             .execute()
             .body();
     String commercetoolsAuthToken = response.getAccessToken();
@@ -129,7 +134,7 @@ public class CtoolsAuthInterceptor implements Interceptor {
     if (matcher.find()) {
       return matcher.group(1);
     } else {
-      return "default"; // Default tenant if not found in the URL
+      return DEFAULT; // Default tenant if not found in the URL
     }
   }
 }

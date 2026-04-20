@@ -99,8 +99,14 @@ public class RetrofitConfiguration {
   RecommenderClient provideRecommenderServiceClient(
       @Value("${recommender-service.url}") String url,
       RecommenderAuthInterceptor recommenderAuthInterceptor) {
-    return createRetrofit(url, createHttpClient(recommenderAuthInterceptor))
-        .create(RecommenderClient.class);
+    OkHttpClient.Builder builder =
+        new OkHttpClient.Builder()
+            .addInterceptor(recommenderAuthInterceptor)
+            .addInterceptor(correlationIdInterceptor)
+            .addInterceptor(interceptor)
+            .readTimeout(30, TimeUnit.SECONDS);
+
+    return createRetrofit(url, builder.build()).create(RecommenderClient.class);
   }
 
   @Bean

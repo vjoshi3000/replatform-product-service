@@ -1,5 +1,9 @@
 package com.tradeprint.product.service.interceptors;
 
+import static com.tradeprint.product.service.constant.AuthConstant.AUTHORIZATION;
+import static com.tradeprint.product.service.constant.AuthConstant.AUTHORIZATION_BEARER_PREFIX;
+import static com.tradeprint.product.service.constant.AuthConstant.X_TENANT;
+
 import com.tradeprint.product.service.models.config.TenantConfiguration;
 import com.tradeprint.product.service.services.configuration.TenantConfigurationService;
 import java.io.IOException;
@@ -21,7 +25,7 @@ public class ContentfulAuthInterceptor implements Interceptor {
   @Override
   public Response intercept(@NotNull Chain chain) throws IOException {
     Request originalRequest = chain.request();
-    String tenant = originalRequest.header("X-Tenant");
+    String tenant = originalRequest.header(X_TENANT);
 
     TenantConfiguration tenantConfiguration =
         tenantConfigurationService.getTenantConfiguration(tenant);
@@ -49,8 +53,8 @@ public class ContentfulAuthInterceptor implements Interceptor {
         originalRequest
             .newBuilder()
             .url(newUrl.toString())
-            .removeHeader("X-Tenant")
-            .header("Authorization", "Bearer " + token)
+            .removeHeader(X_TENANT)
+            .header(AUTHORIZATION, AUTHORIZATION_BEARER_PREFIX + token)
             .build();
 
     return chain.proceed(newRequest);

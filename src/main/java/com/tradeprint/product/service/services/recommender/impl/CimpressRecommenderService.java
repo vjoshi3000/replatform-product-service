@@ -13,20 +13,22 @@ import static com.tradeprint.product.service.constant.ContentfulConstant.PRODUCT
 import static com.tradeprint.product.service.constant.ContentfulConstant.PUBLISHED;
 import static com.tradeprint.product.service.constant.ContentfulConstant.SEARCHABLE_CONTENT;
 import static com.tradeprint.product.service.constant.ProductConstant.EN;
-import static com.tradeprint.product.service.constant.ServiceNames.BACKBONE_SERVICE;
+import static com.tradeprint.product.service.constant.ServiceNames.RECOMMENDER_SERVICE;
 import static com.tradeprint.product.service.constant.SitemapConstant.DATA;
 import static com.tradeprint.product.service.constant.SitemapConstant.ITEMS;
 
 import com.tradeprint.product.service.clients.retrofit.RecommenderClient;
 import com.tradeprint.product.service.exceptions.RetrofitResponseCodeHandler;
+import com.tradeprint.product.service.models.recommender.cimpress.BulkSyncCategoryRecommenderRequest;
+import com.tradeprint.product.service.models.recommender.cimpress.BulkSyncProductRecommenderRequest;
+import com.tradeprint.product.service.models.recommender.cimpress.CalloutBadge;
 import com.tradeprint.product.service.models.recommender.cimpress.RecommenderRequest;
-import com.tradeprint.product.service.models.recommender.cimpress.RecommenderRequest.CalloutBadge;
 import com.tradeprint.product.service.models.recommender.request.AddRecommenderRequest;
 import com.tradeprint.product.service.models.recommender.response.RecommenderServiceResponse;
 import com.tradeprint.product.service.services.contentful.ContentfulService;
 import com.tradeprint.product.service.services.recommender.RecommenderService;
-import java.util.Objects;
-import java.util.stream.Stream;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -67,59 +69,26 @@ public class CimpressRecommenderService implements RecommenderService {
     }
 
     JSONObject data = contentfulEntry.getJSONObject(DATA);
-
-    JSONObject pageData =
-        Stream.of(PRODUCT_PAGE_RESPONSE_KEY, CATEGORY_PAGE_RESPONSE_KEY)
-            .map(data::optJSONObject)
-            .filter(Objects::nonNull)
-            .findFirst()
-            .orElse(null);
-
+    JSONObject pageData = data.optJSONObject(PRODUCT_PAGE_RESPONSE_KEY);
+    if (pageData == null) pageData = data.optJSONObject(CATEGORY_PAGE_RESPONSE_KEY);
     if (pageData == null) {
       throw new IllegalArgumentException(
           "Neither ProductPage nor CategoryPage data is available for objectId: "
               + request.getContentId());
     }
 
-    CalloutBadge calloutBadge = null;
-    JSONObject firstItem = null;
-
-    JSONObject sc = pageData.optJSONObject(SEARCHABLE_CONTENT);
-    if (sc != null) {
-      JSONObject callout = sc.optJSONObject(CALLOUT);
-      if (callout != null) {
-        JSONArray items = callout.optJSONArray(ITEMS);
-        if (items != null && !items.isEmpty()) {
-          firstItem = items.getJSONObject(0);
-        }
-      }
-    }
-
-    if (firstItem != null) {
-      calloutBadge =
-          CalloutBadge.builder()
-              .name(firstItem.optString(NAME))
-              .badgeText(firstItem.optString(BADGE_TEXT))
-              .badgeColorVariant(firstItem.optString(BADGE_COLOUR_VARIANT))
-              .badgePromotionStartDate(firstItem.optString(BADGE_PROMOTION_START_DATE))
-              .badgePromotionEndDate(firstItem.optString(BADGE_PROMOTION_END_DATE))
-              .build();
-    }
-
-    // Build request
     RecommenderRequest.RecommenderRequestBuilder requestBuilder =
         RecommenderRequest.builder()
             .action(PUBLISHED)
             .locale(EN)
-            .calloutBadge(calloutBadge); // safe even if null
+            .calloutBadge(buildCalloutBadge(pageData));
 
-    // Set ID
     switch (request.getContentType()) {
       case PRODUCT_PAGE_CONTENT_TYPE:
-        requestBuilder.item_id(request.getContentId());
+        requestBuilder.itemId(request.getContentId());
         break;
       case CATEGORY_PAGE_CONTENT_TYPE:
-        requestBuilder.category_id(request.getContentId());
+        requestBuilder.categoryId(request.getContentId());
         break;
     }
 
@@ -141,7 +110,7 @@ public class CimpressRecommenderService implements RecommenderService {
 
     retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
         response,
-        BACKBONE_SERVICE,
+        RECOMMENDER_SERVICE,
         "Failed to add "
             + request.getContentType()
             + " entry to recommender by entry id "
@@ -159,17 +128,23 @@ public class CimpressRecommenderService implements RecommenderService {
         environment,
         tenant);
 
-    RecommenderRequest deleteRequest =
-        RecommenderRequest.builder().item_id(contentId).locale(EN).build();
+    RecommenderRequest.RecommenderRequestBuilder builder = RecommenderRequest.builder().locale(EN);
 
     Response<RecommenderServiceResponse> response;
 
     if (PRODUCT_PAGE_CONTENT_TYPE.equals(contentType)) {
+      builder.itemId(contentId);
       response =
-          recommenderClient.deleteProductPageEntryFromRecommender(deleteRequest, tenant).execute();
+          recommenderClient
+              .deleteProductPageEntryFromRecommender(builder.build(), tenant)
+              .execute();
+
     } else if (CATEGORY_PAGE_CONTENT_TYPE.equals(contentType)) {
+      builder.categoryId(contentId);
       response =
-          recommenderClient.deleteCategoryPageEntryFromRecommender(deleteRequest, tenant).execute();
+          recommenderClient
+              .deleteCategoryPageEntryFromRecommender(builder.build(), tenant)
+              .execute();
     } else {
       return RecommenderServiceResponse.builder()
           .message("Unsupported content type: " + contentType)
@@ -178,8 +153,123 @@ public class CimpressRecommenderService implements RecommenderService {
 
     retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
         response,
-        BACKBONE_SERVICE,
+        RECOMMENDER_SERVICE,
         "Failed to delete " + contentType + " entry from recommender by entry id " + contentId);
     return response.body();
+  }
+
+  @SneakyThrows
+  public void syncAllPages(String tenant, String environment) {
+    log.info(
+        "Starting full sync of product and category pages | environment: {} | tenant: {}",
+        environment,
+        tenant);
+
+    List<String> allProductPageIds = contentfulService.fetchAllProductPageIds(tenant);
+    bulkSyncProductPagesToRecommender(allProductPageIds, tenant);
+
+    List<String> allCategoryPageIds = contentfulService.fetchAllCategoryPageIds(tenant);
+    bulkSyncCategoryPagesToRecommender(allCategoryPageIds, tenant);
+
+    log.info("Full sync completed | tenant: {} | environment: {}", tenant, environment);
+  }
+
+  @SneakyThrows
+  private void bulkSyncProductPagesToRecommender(List<String> productPageIds, String tenant) {
+    log.info("Processing bulk sync for ProductPage entries: {}", productPageIds.size());
+
+    List<BulkSyncProductRecommenderRequest.Item> itemList = new ArrayList<>();
+
+    for (String productPageId : productPageIds) {
+      JSONObject pageData =
+          resolvePageData(
+              productPageId, PRODUCT_PAGE_CONTENT_TYPE, tenant, PRODUCT_PAGE_RESPONSE_KEY);
+      if (pageData == null) continue;
+
+      itemList.add(
+          BulkSyncProductRecommenderRequest.Item.builder()
+              .locale(EN)
+              .itemId(productPageId)
+              .calloutBadge(buildCalloutBadge(pageData))
+              .build());
+    }
+
+    BulkSyncProductRecommenderRequest bulkRequest =
+        BulkSyncProductRecommenderRequest.builder().items(itemList).build();
+
+    log.info("Posting {} ProductPage items to recommender service", itemList.size());
+
+    Response<RecommenderServiceResponse> response =
+        recommenderClient.bulkSyncProductPagesToRecommender(bulkRequest, tenant).execute();
+
+    retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
+        response, RECOMMENDER_SERVICE, "Failed to bulk sync product pages to recommender");
+  }
+
+  @SneakyThrows
+  private void bulkSyncCategoryPagesToRecommender(List<String> categoryPageIds, String tenant) {
+    log.info("Processing bulk sync for CategoryPage entries: {}", categoryPageIds.size());
+
+    List<BulkSyncCategoryRecommenderRequest.Category> categoryList = new ArrayList<>();
+
+    for (String categoryPageId : categoryPageIds) {
+      JSONObject pageData =
+          resolvePageData(
+              categoryPageId, CATEGORY_PAGE_CONTENT_TYPE, tenant, CATEGORY_PAGE_RESPONSE_KEY);
+      if (pageData == null) continue;
+
+      categoryList.add(
+          BulkSyncCategoryRecommenderRequest.Category.builder()
+              .locale(EN)
+              .categoryId(categoryPageId)
+              .calloutBadge(buildCalloutBadge(pageData))
+              .build());
+    }
+
+    BulkSyncCategoryRecommenderRequest bulkRequest =
+        BulkSyncCategoryRecommenderRequest.builder().categories(categoryList).build();
+
+    log.info("Posting {} CategoryPage items to recommender service", categoryList.size());
+
+    Response<RecommenderServiceResponse> response =
+        recommenderClient.bulkSyncCategoryPagesToRecommender(bulkRequest, tenant).execute();
+
+    retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
+        response, RECOMMENDER_SERVICE, "Failed to bulk sync category pages to recommender");
+  }
+
+  @SneakyThrows
+  private JSONObject resolvePageData(
+      String contentId, String contentType, String tenant, String responseKey) {
+    JSONObject contentfulEntry =
+        contentfulService.queryEntryByContentType(contentId, contentType, tenant);
+    if (contentfulEntry == null
+        || !contentfulEntry.has(DATA)
+        || contentfulEntry.get(DATA) == null) {
+      log.warn("Skipping invalid Contentful entry for contentId: {}", contentId);
+      return null;
+    }
+    JSONObject pageData = contentfulEntry.getJSONObject(DATA).optJSONObject(responseKey);
+    if (pageData == null) {
+      log.warn("{} data is unavailable for objectId: {}", contentType, contentId);
+    }
+    return pageData;
+  }
+
+  private CalloutBadge buildCalloutBadge(JSONObject pageData) {
+    JSONObject sc = pageData.optJSONObject(SEARCHABLE_CONTENT);
+    if (sc == null) return null;
+    JSONObject callout = sc.optJSONObject(CALLOUT);
+    if (callout == null) return null;
+    JSONArray items = callout.optJSONArray(ITEMS);
+    if (items == null || items.isEmpty()) return null;
+    JSONObject firstItem = items.getJSONObject(0);
+    return CalloutBadge.builder()
+        .name(firstItem.optString(NAME))
+        .badgeText(firstItem.optString(BADGE_TEXT))
+        .badgeColorVariant(firstItem.optString(BADGE_COLOUR_VARIANT))
+        .badgePromotionStartDate(firstItem.optString(BADGE_PROMOTION_START_DATE))
+        .badgePromotionEndDate(firstItem.optString(BADGE_PROMOTION_END_DATE))
+        .build();
   }
 }

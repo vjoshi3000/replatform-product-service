@@ -1,7 +1,7 @@
 package com.tradeprint.product.service.controllers;
 
+import com.tradeprint.product.service.models.EnvironmentRequest;
 import com.tradeprint.product.service.models.index.request.AddIndexRequest;
-import com.tradeprint.product.service.models.index.request.ReindexRequest;
 import com.tradeprint.product.service.models.index.response.IndexServiceResponse;
 import com.tradeprint.product.service.services.indexing.IndexingService;
 import com.tradeprint.product.service.utils.ContentfulTenantResolver;
@@ -126,13 +126,12 @@ public class IndexController {
             content = @Content(mediaType = "application/json"))
       })
   @PostMapping("/reindex-all")
-  @SecurityRequirement(name = "BASIC_AUTH")
   public ResponseEntity<IndexServiceResponse> reindexAllProductPages(
-      @RequestBody @Valid ReindexRequest reindexRequest) {
-    String tenant = ContentfulTenantResolver.resolveTenant(reindexRequest.getEnvironment());
+      @RequestBody @Valid EnvironmentRequest environmentRequest) {
+    String tenant = ContentfulTenantResolver.resolveTenant(environmentRequest.getEnvironment());
     log.info("Starting full reindex for tenant {}", tenant);
 
-    IndexServiceResponse response = indexingService.reindexAll(tenant, reindexRequest);
+    IndexServiceResponse response = indexingService.reindexAll(tenant, environmentRequest);
 
     return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
   }

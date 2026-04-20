@@ -1,6 +1,14 @@
 package com.tradeprint.product.service.interceptors;
 
-import static com.tradeprint.product.service.constant.CommonConstant.*;
+import static com.tradeprint.product.service.constant.AuthConstant.AUDIENCE;
+import static com.tradeprint.product.service.constant.AuthConstant.AUTHORIZATION;
+import static com.tradeprint.product.service.constant.AuthConstant.AUTHORIZATION_BEARER_PREFIX;
+import static com.tradeprint.product.service.constant.AuthConstant.CLIENT_ID;
+import static com.tradeprint.product.service.constant.AuthConstant.CLIENT_SECRET;
+import static com.tradeprint.product.service.constant.AuthConstant.GRANT_TYPE;
+import static com.tradeprint.product.service.constant.AuthConstant.X_ABC_WORKSPACE;
+import static com.tradeprint.product.service.constant.AuthConstant.X_ABC_WORKSPACE_ENV;
+import static com.tradeprint.product.service.constant.AuthConstant.X_TENANT;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -75,7 +83,7 @@ public class BackboneAuthInterceptor implements Interceptor {
             .removeHeader(X_TENANT)
             .addHeader(X_ABC_WORKSPACE_ENV, tenantConfiguration.getBackboneWorkspaceEnv())
             .addHeader(X_ABC_WORKSPACE, tenantConfiguration.getBackboneWorkspace())
-            .addHeader(AUTHORIZATION, "Bearer " + backboneToken)
+            .addHeader(AUTHORIZATION, AUTHORIZATION_BEARER_PREFIX + backboneToken)
             .build();
 
     Response response = chain.proceed(newRequest);
@@ -86,7 +94,10 @@ public class BackboneAuthInterceptor implements Interceptor {
     if (unauthorized) {
       getNewOAuthToken(tenant);
       Request modifiedRequest =
-          request.newBuilder().addHeader(AUTHORIZATION, "Bearer " + backboneToken).build();
+          request
+              .newBuilder()
+              .addHeader(AUTHORIZATION, AUTHORIZATION_BEARER_PREFIX + backboneToken)
+              .build();
       response = chain.proceed(modifiedRequest);
     }
 
@@ -106,10 +117,10 @@ public class BackboneAuthInterceptor implements Interceptor {
     TenantConfiguration tenantConfiguration =
         tenantConfigurationService.getTenantConfiguration(tenant);
     ObjectNode authTokenRequest = objectMapper.createObjectNode();
-    authTokenRequest.put("audience", audience);
-    authTokenRequest.put("grant_type", grantType);
-    authTokenRequest.put("client_id", tenantConfiguration.getBackboneClientId());
-    authTokenRequest.put("client_secret", tenantConfiguration.getBackboneClientSecret());
+    authTokenRequest.put(AUDIENCE, audience);
+    authTokenRequest.put(GRANT_TYPE, grantType);
+    authTokenRequest.put(CLIENT_ID, tenantConfiguration.getBackboneClientId());
+    authTokenRequest.put(CLIENT_SECRET, tenantConfiguration.getBackboneClientSecret());
 
     return authTokenRequest;
   }

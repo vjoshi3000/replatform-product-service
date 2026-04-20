@@ -12,8 +12,6 @@ image: registry.gitlab.com/tradeprint/replatform/one:java17-gradle8-awscli
 # Common functions
 .functions: &functions |
   function setup_aws_tools() {
-    curl -sL https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -o /usr/local/bin/yq
-    chmod +x /usr/local/bin/yq
     curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
     apt install unzip
     unzip awscliv2.zip
@@ -55,7 +53,6 @@ image: registry.gitlab.com/tradeprint/replatform/one:java17-gradle8-awscli
     - argocd login $ARGOCD_SERVER --username admin --password $ARGOCD_PASS --insecure
     - git clone -b $GIT_BRANCH https://gitlab3000:$CD_GITLAB_TOKEN@gitlab.com/Tradeprint/replatform/infrastructure/argocd-pipelines.git
     - cd argocd-pipelines/replatform-backend-$APP_ENV-product-service
-
     - |
       current_dep=$(kubectl describe service $SERVICE_NAME -n backend | grep "Selector:" | awk '{print $2}' | cut -d'=' -f2 | cut -d'-' -f1)
       echo "Current active deployment: ${current_dep}"
@@ -65,21 +62,38 @@ image: registry.gitlab.com/tradeprint/replatform/one:java17-gradle8-awscli
       NEW_IMAGE="$ECR_REGISTRY/$ECR_REPOSITORY:$CI_COMMIT_REF_NAME-product-$DOCKERTAG"
       echo "New image: $NEW_IMAGE"
 
-      # Use yq to safely update only the matching container's image - fully indentation-safe
-      yq e "
-        (.items[] | select(.metadata.name == \"${inactive_dep}-${ENV}-backend-product-deployment\")
-        .spec.template.spec.containers[] | select(.name == \"${inactive_dep}-${ENV}-backend\")
-        .image) = \"$NEW_IMAGE\"
-      " -i deployment.yaml
-
-      # Abort immediately if deployment.yaml was not changed
-      if git diff --quiet deployment.yaml; then
-        echo "❌ ERROR: deployment.yaml was NOT modified. yq pattern did not match."
-        echo "--- Container names found in deployment.yaml ---"
-        yq e '.spec.template.spec.containers[].name' deployment.yaml
-        echo "--- Expected container name: ${inactive_dep}-${ENV}-backend ---"
+      # Find container name line number
+      CONTAINER_LINE=$(grep -n "name: ${inactive_dep}-${ENV}-backend$" deployment.yaml | head -1 | cut -d':' -f1)
+      if [[ -z "$CONTAINER_LINE" ]]; then
+        echo "❌ ERROR: Could not find container 'name: ${inactive_dep}-${ENV}-backend' in deployment.yaml"
+        echo "--- All name: lines found ---"
+        grep -n "name:" deployment.yaml
         exit 1
       fi
+      echo "Container name found at line: $CONTAINER_LINE"
+
+      # Find the image: line immediately following the container name
+      IMAGE_LINE=$(awk "NR>$CONTAINER_LINE && /image:/{print NR; exit}" deployment.yaml)
+      if [[ -z "$IMAGE_LINE" ]]; then
+        echo "❌ ERROR: Could not find image: line after line $CONTAINER_LINE"
+        exit 1
+      fi
+      echo "Image line found at line: $IMAGE_LINE"
+
+      # Preserve existing indentation, replace only the image value
+      INDENT=$(sed -n "${IMAGE_LINE}p" deployment.yaml | sed 's/image:.*//')
+      sed -i "${IMAGE_LINE}s|.*|${INDENT}image: ${NEW_IMAGE}|" deployment.yaml
+
+      # Abort if nothing changed
+      if git diff --quiet deployment.yaml; then
+        echo "❌ ERROR: deployment.yaml was NOT modified - image tag may already be up to date or pattern failed"
+        echo "--- Line $IMAGE_LINE currently reads: ---"
+        sed -n "${IMAGE_LINE}p" deployment.yaml
+        exit 1
+      fi
+
+      echo "✅ deployment.yaml updated successfully"
+      git diff deployment.yaml
 
       git add deployment.yaml
       git commit -m "Update ${inactive_dep} image to $DOCKERTAG"
@@ -99,11 +113,10 @@ image: registry.gitlab.com/tradeprint/replatform/one:java17-gradle8-awscli
         if [[ "$HEALTH" == "Healthy" ]]; then
           sleep 10
 
-          # Switch service and HPA to inactive (now updated) deployment
           sed -i "s/${current_dep}/${inactive_dep}/g" service.yaml hpa_backend.yaml
 
           if git diff --quiet service.yaml hpa_backend.yaml; then
-            echo "❌ ERROR: service.yaml/hpa_backend.yaml were not modified. Traffic switch aborted."
+            echo "❌ ERROR: service.yaml/hpa_backend.yaml not modified - traffic switch aborted"
             exit 1
           fi
 
@@ -113,13 +126,13 @@ image: registry.gitlab.com/tradeprint/replatform/one:java17-gradle8-awscli
 
           argocd app sync replatform-backend-$APP_ENV-product-service
           kubectl -n backend scale deployment.apps/${current_dep}-${ENV}-backend-product-deployment --replicas=0
-          echo "✅ Successfully switched traffic to ${inactive_dep} with image $DOCKERTAG"
+          echo "✅ Traffic switched to ${inactive_dep} with image $DOCKERTAG"
           break
         fi
 
         ELAPSED=$((ELAPSED + 1))
         if [[ $ELAPSED -ge $TIMEOUT ]]; then
-          echo "❌ ERROR: Timed out after $((TIMEOUT * 5))s waiting for Healthy status. Rolling back scale."
+          echo "❌ ERROR: Timed out after $((TIMEOUT * 5))s. Scaling back down ${inactive_dep}."
           kubectl -n backend scale deployment.apps/${inactive_dep}-${ENV}-backend-product-deployment --replicas=0
           exit 1
         fi

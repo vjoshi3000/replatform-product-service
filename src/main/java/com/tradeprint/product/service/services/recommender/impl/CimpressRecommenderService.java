@@ -19,9 +19,9 @@ import static com.tradeprint.product.service.constant.SitemapConstant.ITEMS;
 
 import com.tradeprint.product.service.clients.retrofit.RecommenderClient;
 import com.tradeprint.product.service.exceptions.RetrofitResponseCodeHandler;
+import com.tradeprint.product.service.models.CalloutBadge;
 import com.tradeprint.product.service.models.recommender.cimpress.BulkSyncCategoryRecommenderRequest;
 import com.tradeprint.product.service.models.recommender.cimpress.BulkSyncProductRecommenderRequest;
-import com.tradeprint.product.service.models.CalloutBadge;
 import com.tradeprint.product.service.models.recommender.cimpress.RecommenderRequest;
 import com.tradeprint.product.service.models.recommender.request.AddRecommenderRequest;
 import com.tradeprint.product.service.models.recommender.response.RecommenderServiceResponse;

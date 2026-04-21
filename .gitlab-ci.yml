@@ -206,6 +206,7 @@ create_docker_image:
   image: registry.gitlab.com/tradeprint/replatform/one:docker-awscli-python
   extends: .base_config
   stage: artifact
+  needs: []
   services: 
     - docker:dind
   before_script:

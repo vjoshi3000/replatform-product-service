@@ -1,5 +1,18 @@
 package com.tradeprint.product.service.interceptors;
 
+import static com.tradeprint.product.service.constant.AuthConstant.AUDIENCE;
+import static com.tradeprint.product.service.constant.AuthConstant.AUTHORIZATION;
+import static com.tradeprint.product.service.constant.AuthConstant.AUTHORIZATION_BEARER_PREFIX;
+import static com.tradeprint.product.service.constant.AuthConstant.CLIENT_ID;
+import static com.tradeprint.product.service.constant.AuthConstant.CLIENT_ID_SECRET_KEY;
+import static com.tradeprint.product.service.constant.AuthConstant.CLIENT_SECRET;
+import static com.tradeprint.product.service.constant.AuthConstant.CLIENT_SECRET_SECRET_KEY;
+import static com.tradeprint.product.service.constant.AuthConstant.GRANT_TYPE;
+import static com.tradeprint.product.service.constant.AuthConstant.LOB;
+import static com.tradeprint.product.service.constant.AuthConstant.X_TENANT;
+import static com.tradeprint.product.service.constant.CommonConstant.CIMPRESS;
+import static com.tradeprint.product.service.constant.CommonConstant.TENANT;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -22,7 +35,6 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class RecommenderAuthInterceptor implements Interceptor {
-  private static final String AUTHORIZATION = "Authorization";
   private final CimpressOauthClient cimpressOauthService;
   private final ObjectMapper objectMapper;
   private final TenantConfigurationService tenantConfigurationService;
@@ -45,7 +57,7 @@ public class RecommenderAuthInterceptor implements Interceptor {
   @Override
   public Response intercept(Chain chain) throws IOException {
     Request request = chain.request();
-    String tenant = request.header("x-tenant");
+    String tenant = request.header(X_TENANT);
 
     if (null == cimpressAccessAuthToken) {
       getNewOAuthToken();
@@ -70,9 +82,9 @@ public class RecommenderAuthInterceptor implements Interceptor {
     Request newRequest =
         request
             .newBuilder()
-            .addHeader(AUTHORIZATION, "Bearer " + cimpressAccessAuthToken)
-            .addHeader("Tenant", recommenderTenant)
-            .addHeader("lob", lob)
+            .addHeader(AUTHORIZATION, AUTHORIZATION_BEARER_PREFIX + cimpressAccessAuthToken)
+            .addHeader(TENANT, recommenderTenant)
+            .addHeader(LOB, lob)
             .build();
 
     Response response = chain.proceed(newRequest);
@@ -87,7 +99,7 @@ public class RecommenderAuthInterceptor implements Interceptor {
       Request modifiedRequest =
           request
               .newBuilder()
-              .addHeader(AUTHORIZATION, "Bearer " + cimpressAccessAuthToken)
+              .addHeader(AUTHORIZATION, AUTHORIZATION_BEARER_PREFIX + cimpressAccessAuthToken)
               .build();
       response = chain.proceed(modifiedRequest);
     }
@@ -103,11 +115,12 @@ public class RecommenderAuthInterceptor implements Interceptor {
 
   private JsonNode createOAuthTokenRequest() {
     ObjectNode authTokenRequest = objectMapper.createObjectNode();
-    authTokenRequest.put("audience", audience);
-    authTokenRequest.put("grant_type", grantType);
-    authTokenRequest.put("client_id", awsSecretManager.getSecretValue("cimpress", "clientId"));
+    authTokenRequest.put(AUDIENCE, audience);
+    authTokenRequest.put(GRANT_TYPE, grantType);
     authTokenRequest.put(
-        "client_secret", awsSecretManager.getSecretValue("cimpress", "clientSecret"));
+        CLIENT_ID, awsSecretManager.getSecretValue(CIMPRESS, CLIENT_ID_SECRET_KEY));
+    authTokenRequest.put(
+        CLIENT_SECRET, awsSecretManager.getSecretValue(CIMPRESS, CLIENT_SECRET_SECRET_KEY));
 
     return authTokenRequest;
   }

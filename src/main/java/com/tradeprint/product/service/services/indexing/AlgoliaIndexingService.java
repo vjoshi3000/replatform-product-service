@@ -5,12 +5,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tradeprint.product.service.exceptions.AlgoliaIndexingException;
 import com.tradeprint.product.service.exceptions.BusinessException;
+import com.tradeprint.product.service.models.CalloutBadge;
+import com.tradeprint.product.service.models.EnvironmentRequest;
 import com.tradeprint.product.service.models.contentful.ContentfulProduct;
 import com.tradeprint.product.service.models.index.ContentfulProductPage;
 import com.tradeprint.product.service.models.index.algolia.AlgoliaProductRecord;
-import com.tradeprint.product.service.models.index.algolia.CalloutBadge;
 import com.tradeprint.product.service.models.index.request.AddIndexRequest;
-import com.tradeprint.product.service.models.index.request.ReindexRequest;
 import com.tradeprint.product.service.models.index.response.IndexServiceResponse;
 import com.tradeprint.product.service.services.SlackNotificationService;
 import com.tradeprint.product.service.services.contentful.ContentfulService;
@@ -204,7 +204,7 @@ public class AlgoliaIndexingService implements IndexingService {
   }
 
   @Override
-  public IndexServiceResponse reindexAll(String tenant, ReindexRequest request) {
+  public IndexServiceResponse reindexAll(String tenant, EnvironmentRequest request) {
 
     try {
       log.info("Starting full re-index for tenant={}", tenant);

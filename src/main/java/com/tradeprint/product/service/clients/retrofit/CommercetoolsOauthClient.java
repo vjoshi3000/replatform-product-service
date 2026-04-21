@@ -1,5 +1,8 @@
 package com.tradeprint.product.service.clients.retrofit;
 
+import static com.tradeprint.product.service.constant.AuthConstant.AUTHORIZATION;
+import static com.tradeprint.product.service.constant.AuthConstant.GRANT_TYPE;
+
 import com.tradeprint.product.service.models.auth.CommercetoolsAuthToken;
 import retrofit2.Call;
 import retrofit2.http.Header;
@@ -13,5 +16,5 @@ public interface CommercetoolsOauthClient {
   @POST("oauth/token")
   @Headers("Content-Type: application/json")
   Call<CommercetoolsAuthToken> getCtoolsAuthToken(
-      @Query("grant_type") String grantType, @Header("Authorization") String authorizationHeader);
+      @Query(GRANT_TYPE) String grantType, @Header(AUTHORIZATION) String authorizationHeader);
 }

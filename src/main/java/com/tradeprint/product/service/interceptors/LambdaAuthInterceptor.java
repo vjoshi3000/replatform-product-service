@@ -1,5 +1,7 @@
 package com.tradeprint.product.service.interceptors;
 
+import static com.tradeprint.product.service.constant.AuthConstant.X_SITEMAP_SECRET;
+
 import com.tradeprint.product.service.models.config.TenantConfiguration;
 import com.tradeprint.product.service.services.configuration.TenantConfigurationService;
 import java.io.IOException;
@@ -31,7 +33,7 @@ public class LambdaAuthInterceptor implements Interceptor {
       throw new IOException("Sitemap secret is missing in tenant configuration");
     }
 
-    Request newRequest = originalRequest.newBuilder().header("x-sitemap-secret", secret).build();
+    Request newRequest = originalRequest.newBuilder().header(X_SITEMAP_SECRET, secret).build();
 
     return chain.proceed(newRequest);
   }

@@ -2,6 +2,7 @@ package com.tradeprint.product.service.models.index.algolia;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.tradeprint.product.service.models.CalloutBadge;
 import java.util.List;
 import java.util.Map;
 import lombok.AllArgsConstructor;

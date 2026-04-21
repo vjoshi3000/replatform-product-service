@@ -58,8 +58,7 @@ public class SecurityConfig {
             "/v0/index", // POST /index
             "/v0/index/*/*", // DELETE /index/{environment}/{objectId}
             "/v0/recommender", // POST /recommender
-            "/v0/recommender/*/*/*", // DELETE /recommender/{environment}/{objectId}
-            "/v0/reindex-all", // POST /reindex-all
+            "/v0/recommender/*/*/*", // DELETE /recommender/{environment}/{contentType}/{contentId}
             "/v0/sitemap/data", // GET /sitemap/data
             "/v0/sitemap/generate" // POST /sitemap/generate
             )

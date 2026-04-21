@@ -7,6 +7,7 @@ public final class ServiceNames {
   public static final String CONTENTFUL_RETRY_SERVICE = "ContentfulRetryService";
   public static final String ALGOLIA_SERVICE = "Algolia Service";
   public static final String BACKBONE_SERVICE = "Backbone Service";
+  public static final String RECOMMENDER_SERVICE = "Recommender Service";
   public static final String PRODUCT_ORCHESTRATION_SERVICE = "Product Orchestration Service";
 
   // Private constructor to prevent instantiation

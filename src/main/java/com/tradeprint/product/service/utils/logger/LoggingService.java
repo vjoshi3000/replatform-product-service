@@ -1,5 +1,7 @@
 package com.tradeprint.product.service.utils.logger;
 
+import static com.tradeprint.product.service.constant.CommonConstant.START_TIME;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -45,7 +47,7 @@ public class LoggingService {
   }
 
   public void log(HttpServletRequest req, HttpServletResponse res) {
-    Long start = (Long) req.getAttribute("startTime");
+    Long start = (Long) req.getAttribute(START_TIME);
     long duration = System.currentTimeMillis() - start;
     log.info(
         "Response || PRODUCT-SERVICE  || {} || {} || {} ||  {}  \n",

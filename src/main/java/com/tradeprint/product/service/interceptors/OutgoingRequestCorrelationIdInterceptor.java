@@ -38,7 +38,10 @@ public class OutgoingRequestCorrelationIdInterceptor implements Interceptor {
     Request request = chain.request();
     String correlationId = MDC.get("correlationId");
     if (correlationId == null) {
-      log.info("Unexpected behaviour occurred while calling {}{}", request.url(), request.method());
+      log.info(
+          "Correlation ID missing for request {} {}. Generating a new one.",
+          request.method(),
+          request.url());
       correlationId = UUID.randomUUID().toString();
       log.info(
           "Correlation ID {} assigned to {}{}", correlationId, request.url(), request.method());

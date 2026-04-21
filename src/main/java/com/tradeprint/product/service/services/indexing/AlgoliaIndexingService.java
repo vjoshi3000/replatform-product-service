@@ -9,7 +9,7 @@ import com.tradeprint.product.service.models.EnvironmentRequest;
 import com.tradeprint.product.service.models.contentful.ContentfulProduct;
 import com.tradeprint.product.service.models.index.ContentfulProductPage;
 import com.tradeprint.product.service.models.index.algolia.AlgoliaProductRecord;
-import com.tradeprint.product.service.models.index.algolia.CalloutBadge;
+import com.tradeprint.product.service.models.CalloutBadge;
 import com.tradeprint.product.service.models.index.request.AddIndexRequest;
 import com.tradeprint.product.service.models.index.response.IndexServiceResponse;
 import com.tradeprint.product.service.services.SlackNotificationService;

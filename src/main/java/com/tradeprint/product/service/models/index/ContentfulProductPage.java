@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.tradeprint.product.service.models.contentful.ContentfulProduct;
-import com.tradeprint.product.service.models.index.algolia.CalloutBadge;
+import com.tradeprint.product.service.models.CalloutBadge;
 import com.tradeprint.product.service.models.index.algolia.Seo;
 import java.util.List;
 import lombok.AllArgsConstructor;

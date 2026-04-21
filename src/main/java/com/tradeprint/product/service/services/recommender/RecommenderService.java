@@ -9,4 +9,6 @@ public interface RecommenderService {
 
   RecommenderServiceResponse removeRecommendation(
       String contentType, String contentId, String environment, String tenant);
+
+  void syncAllPages(String tenant, String environment);
 }

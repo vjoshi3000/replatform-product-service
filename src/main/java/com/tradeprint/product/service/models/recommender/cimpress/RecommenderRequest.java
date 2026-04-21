@@ -2,6 +2,8 @@ package com.tradeprint.product.service.models.recommender.cimpress;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.tradeprint.product.service.models.CalloutBadge;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -16,20 +18,12 @@ import lombok.NoArgsConstructor;
 public class RecommenderRequest {
   private CalloutBadge calloutBadge;
   private String action;
-  private String item_id;
-  private String locale;
-  private String category_id;
 
-  @Data
-  @Builder
-  @AllArgsConstructor
-  @NoArgsConstructor
-  @JsonIgnoreProperties(ignoreUnknown = true)
-  public static class CalloutBadge {
-    private String name;
-    private String badgeText;
-    private String badgeColorVariant;
-    private String badgePromotionStartDate;
-    private String badgePromotionEndDate;
-  }
+  @JsonProperty("item_id")
+  private String itemId;
+
+  private String locale;
+
+  @JsonProperty("category_id")
+  private String categoryId;
 }

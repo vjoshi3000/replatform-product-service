@@ -411,6 +411,60 @@ public class ContentfulService {
     return ids;
   }
 
+  @SneakyThrows
+  public List<String> fetchAllCategoryPageIds(String tenant) {
+
+    final int PAGE_SIZE = 500;
+    int skip = 0;
+
+    List<String> ids = new ArrayList<>();
+
+    while (true) {
+
+      String query =
+          """
+              {
+                categoryPageCollection(limit: %d, skip: %d) {
+                  items {
+                    sys { id }
+                  }
+                }
+              }
+              """
+              .formatted(PAGE_SIZE, skip);
+
+      Response<ResponseBody> response = contentfulGraphqlClient.fetchEntry(tenant, query).execute();
+
+      responseCodeHandler.throwErrorIfResponseNotOk(
+          response, CONTENTFUL_SERVICE, "Failed to fetch CategoryPage list");
+
+      String json = response.body().string();
+      JSONObject obj =
+          new JSONObject(json).getJSONObject("data").getJSONObject("categoryPageCollection");
+
+      JSONArray items = obj.optJSONArray("items");
+
+      if (items == null || items.isEmpty()) {
+        break;
+      }
+
+      for (int i = 0; i < items.length(); i++) {
+        JSONObject item = items.getJSONObject(i);
+        String id = item.getJSONObject("sys").getString("id");
+        ids.add(id);
+      }
+
+      // Pagination: If less than PAGE_SIZE returned, no more pages left
+      if (items.length() < PAGE_SIZE) {
+        break;
+      }
+
+      skip += PAGE_SIZE;
+    }
+
+    return ids;
+  }
+
   /**
    * Fallback recovery method for {@link #queryProductPageWithProductId(String, String)} when all
    * retry attempts fail.

@@ -1,4 +1,4 @@
-package com.tradeprint.product.service.models.index.request;
+package com.tradeprint.product.service.models;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class ReindexRequest {
+public class EnvironmentRequest {
   @NotBlank(message = "Environment cannot be null or empty")
   @Pattern(regexp = "master|stage|dev", message = "Environment must be one of: master, stage, dev")
   @Schema(

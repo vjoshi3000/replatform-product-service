@@ -1,5 +1,15 @@
 package com.tradeprint.product.service.interceptors;
 
+import static com.tradeprint.product.service.constant.AuthConstant.AUDIENCE;
+import static com.tradeprint.product.service.constant.AuthConstant.AUTHORIZATION;
+import static com.tradeprint.product.service.constant.AuthConstant.AUTHORIZATION_BEARER_PREFIX;
+import static com.tradeprint.product.service.constant.AuthConstant.CLIENT_ID;
+import static com.tradeprint.product.service.constant.AuthConstant.CLIENT_ID_SECRET_KEY;
+import static com.tradeprint.product.service.constant.AuthConstant.CLIENT_SECRET;
+import static com.tradeprint.product.service.constant.AuthConstant.CLIENT_SECRET_SECRET_KEY;
+import static com.tradeprint.product.service.constant.AuthConstant.GRANT_TYPE;
+import static com.tradeprint.product.service.constant.CommonConstant.CIMPRESS;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -23,8 +33,6 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class CoreAuthInterceptor implements Interceptor {
-  private static final String AUTHORIZATION = "Authorization";
-
   private final CimpressOauthClient cimpressOauthService;
   private final ObjectMapper objectMapper;
   private final AwsSecretManager awsSecretManager;
@@ -48,7 +56,10 @@ public class CoreAuthInterceptor implements Interceptor {
     }
 
     Request newRequest =
-        request.newBuilder().addHeader(AUTHORIZATION, "Bearer " + cimpressAccessAuthToken).build();
+        request
+            .newBuilder()
+            .addHeader(AUTHORIZATION, AUTHORIZATION_BEARER_PREFIX + cimpressAccessAuthToken)
+            .build();
 
     Response response = chain.proceed(newRequest);
 
@@ -60,7 +71,7 @@ public class CoreAuthInterceptor implements Interceptor {
       Request modifiedRequest =
           request
               .newBuilder()
-              .addHeader(AUTHORIZATION, "Bearer " + cimpressAccessAuthToken)
+              .addHeader(AUTHORIZATION, AUTHORIZATION_BEARER_PREFIX + cimpressAccessAuthToken)
               .build();
       response = chain.proceed(modifiedRequest);
     }
@@ -76,11 +87,12 @@ public class CoreAuthInterceptor implements Interceptor {
 
   private JsonNode createOAuthTokenRequest() {
     ObjectNode authTokenRequest = objectMapper.createObjectNode();
-    authTokenRequest.put("audience", audience);
-    authTokenRequest.put("grant_type", grantType);
-    authTokenRequest.put("client_id", awsSecretManager.getSecretValue("cimpress", "clientId"));
+    authTokenRequest.put(AUDIENCE, audience);
+    authTokenRequest.put(GRANT_TYPE, grantType);
     authTokenRequest.put(
-        "client_secret", awsSecretManager.getSecretValue("cimpress", "clientSecret"));
+        CLIENT_ID, awsSecretManager.getSecretValue(CIMPRESS, CLIENT_ID_SECRET_KEY));
+    authTokenRequest.put(
+        CLIENT_SECRET, awsSecretManager.getSecretValue(CIMPRESS, CLIENT_SECRET_SECRET_KEY));
 
     return authTokenRequest;
   }

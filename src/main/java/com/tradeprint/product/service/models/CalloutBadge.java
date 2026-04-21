@@ -1,4 +1,4 @@
-package com.tradeprint.product.service.models.index.algolia;
+package com.tradeprint.product.service.models;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;

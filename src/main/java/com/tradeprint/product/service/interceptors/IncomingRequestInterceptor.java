@@ -1,5 +1,7 @@
 package com.tradeprint.product.service.interceptors;
 
+import static com.tradeprint.product.service.constant.CommonConstant.START_TIME;
+
 import com.tradeprint.product.service.utils.logger.LoggerConfig;
 import com.tradeprint.product.service.utils.logger.LoggingService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,7 +25,7 @@ public class IncomingRequestInterceptor implements HandlerInterceptor {
     if (!LoggerConfig.isRouteIgnored(request.getRequestURI())) {
       loggingService.log(request);
     }
-    request.setAttribute("startTime", System.currentTimeMillis());
+    request.setAttribute(START_TIME, System.currentTimeMillis());
     return true;
   }
 

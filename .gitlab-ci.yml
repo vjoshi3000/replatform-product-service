@@ -9,7 +9,50 @@ image: registry.gitlab.com/tradeprint/replatform/one:java17-gradle8-awscli
     ECR_REGISTRY: 008341436020.dkr.ecr.eu-west-2.amazonaws.com
     ECR_REPOSITORY: tp-replatform-be-develop
     DOMAIN_OWNER: "008341436020"
+
 # Common functions
+.notify_slack_prod: &notify_slack_prod
+  - |
+    if [ "$CI_JOB_STATUS" = "success" ]; then
+      COLOR="#36a64f"
+      STATUS_TEXT="✅ Success"
+    else
+      COLOR="#e01e5a"
+      STATUS_TEXT="❌ Failed"
+    fi
+    curl -s -X POST "$SLACK_WEBHOOK_URL" \
+      -H 'Content-type: application/json' \
+      --data "{
+        \"attachments\": [{
+          \"color\": \"$COLOR\",
+          \"blocks\": [
+            {
+              \"type\": \"section\",
+              \"text\": {
+                \"type\": \"mrkdwn\",
+                \"text\": \"*Replatform Product service Deployment — $STATUS_TEXT*\"
+              }
+            },
+            {
+              \"type\": \"section\",
+              \"fields\": [
+                { \"type\": \"mrkdwn\", \"text\": \"*Branch*\n\`$CI_COMMIT_REF_NAME\`\" },
+                { \"type\": \"mrkdwn\", \"text\": \"*Commit*\n\`$CI_COMMIT_SHORT_SHA\`\" },
+                { \"type\": \"mrkdwn\", \"text\": \"*Triggered by*\n$GITLAB_USER_LOGIN\" },
+                { \"type\": \"mrkdwn\", \"text\": \"*Pipeline*\n<$CI_PIPELINE_URL|#$CI_PIPELINE_ID>\" }
+              ]
+            },
+            {
+              \"type\": \"section\",
+              \"text\": {
+                \"type\": \"mrkdwn\",
+                \"text\": \"*Commit message*\n$CI_COMMIT_TITLE\"
+              }
+            }
+          ]
+        }]
+      }"
+
 .functions: &functions |
   function setup_aws_tools() {
     curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
@@ -425,6 +468,8 @@ image_tag_prod:
       when: on_success
     - if: '$CI_PIPELINE_SOURCE == "main" && $CI_COMMIT_REF_NAME =~ /^feature/'
       when: on_success
+  after_script:
+    - *notify_slack_prod
 
 # Rollback Prod Environment
 prod_rollback_product:

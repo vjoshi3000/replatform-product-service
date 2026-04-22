@@ -13,6 +13,7 @@ public class SitemapConstant {
   public static final String CONTENTFUL_METADATA = "contentfulMetadata";
   public static final String NO_INDEX = "noindex";
   public static final String TEST = "test";
+  public static final String REVIEW = "review";
   public static final String DUMMY = "dummy";
   public static final String PUBLISHED_AT = "publishedAt";
   public static final String PRODUCT_PAGE_COLLECTION = "productPageCollection";

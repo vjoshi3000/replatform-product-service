@@ -21,4 +21,8 @@ public class ContentfulConstant {
   public static final String BADGE_COLOUR_VARIANT = "badgeColorVariant";
   public static final String BADGE_PROMOTION_START_DATE = "badgePromotionStartDate";
   public static final String BADGE_PROMOTION_END_DATE = "badgePromotionEndDate";
+  public static final String CONTENTFUL_METADATA = "contentfulMetadata";
+  public static final String TAGS = "tags";
+  public static final String ID = "id";
+  public static final String DISPLAY_NAME = "displayName";
 }

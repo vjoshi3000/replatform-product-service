@@ -7,17 +7,26 @@ import static com.tradeprint.product.service.constant.ContentfulConstant.BADGE_T
 import static com.tradeprint.product.service.constant.ContentfulConstant.CALLOUT;
 import static com.tradeprint.product.service.constant.ContentfulConstant.CATEGORY_PAGE_CONTENT_TYPE;
 import static com.tradeprint.product.service.constant.ContentfulConstant.CATEGORY_PAGE_RESPONSE_KEY;
+import static com.tradeprint.product.service.constant.ContentfulConstant.CONTENTFUL_METADATA;
+import static com.tradeprint.product.service.constant.ContentfulConstant.DISPLAY_NAME;
+import static com.tradeprint.product.service.constant.ContentfulConstant.ID;
 import static com.tradeprint.product.service.constant.ContentfulConstant.NAME;
 import static com.tradeprint.product.service.constant.ContentfulConstant.PRODUCT_PAGE_CONTENT_TYPE;
 import static com.tradeprint.product.service.constant.ContentfulConstant.PRODUCT_PAGE_RESPONSE_KEY;
 import static com.tradeprint.product.service.constant.ContentfulConstant.PUBLISHED;
 import static com.tradeprint.product.service.constant.ContentfulConstant.SEARCHABLE_CONTENT;
+import static com.tradeprint.product.service.constant.ContentfulConstant.TAGS;
 import static com.tradeprint.product.service.constant.ProductConstant.EN;
 import static com.tradeprint.product.service.constant.ServiceNames.RECOMMENDER_SERVICE;
 import static com.tradeprint.product.service.constant.SitemapConstant.DATA;
+import static com.tradeprint.product.service.constant.SitemapConstant.DUMMY;
 import static com.tradeprint.product.service.constant.SitemapConstant.ITEMS;
+import static com.tradeprint.product.service.constant.SitemapConstant.REVIEW;
+import static com.tradeprint.product.service.constant.SitemapConstant.TEST;
 
 import com.tradeprint.product.service.clients.retrofit.RecommenderClient;
+import com.tradeprint.product.service.exceptions.BusinessException;
+import com.tradeprint.product.service.exceptions.ErrorCode;
 import com.tradeprint.product.service.exceptions.RetrofitResponseCodeHandler;
 import com.tradeprint.product.service.models.CalloutBadge;
 import com.tradeprint.product.service.models.recommender.cimpress.BulkSyncCategoryRecommenderRequest;
@@ -75,6 +84,14 @@ public class CimpressRecommenderService implements RecommenderService {
       throw new IllegalArgumentException(
           "Neither ProductPage nor CategoryPage data is available for objectId: "
               + request.getContentId());
+    }
+
+    if (!shouldSendPageToRecommender(pageData)) {
+      throw new BusinessException(
+          ErrorCode.UNPROCESSABLE_ENTITY,
+          String.format(
+              "Recommender sync skipped | contentType: %s | contentId: %s | reason: test/dummy/review page or test tag",
+              request.getContentType(), request.getContentId()));
     }
 
     RecommenderRequest.RecommenderRequestBuilder requestBuilder =
@@ -186,12 +203,14 @@ public class CimpressRecommenderService implements RecommenderService {
               productPageId, PRODUCT_PAGE_CONTENT_TYPE, tenant, PRODUCT_PAGE_RESPONSE_KEY);
       if (pageData == null) continue;
 
-      itemList.add(
-          BulkSyncProductRecommenderRequest.Item.builder()
-              .locale(EN)
-              .itemId(productPageId)
-              .calloutBadge(buildCalloutBadge(pageData))
-              .build());
+      if (shouldSendPageToRecommender(pageData)) {
+        itemList.add(
+            BulkSyncProductRecommenderRequest.Item.builder()
+                .locale(EN)
+                .itemId(productPageId)
+                .calloutBadge(buildCalloutBadge(pageData))
+                .build());
+      }
     }
 
     BulkSyncProductRecommenderRequest bulkRequest =
@@ -218,12 +237,14 @@ public class CimpressRecommenderService implements RecommenderService {
               categoryPageId, CATEGORY_PAGE_CONTENT_TYPE, tenant, CATEGORY_PAGE_RESPONSE_KEY);
       if (pageData == null) continue;
 
-      categoryList.add(
-          BulkSyncCategoryRecommenderRequest.Category.builder()
-              .locale(EN)
-              .categoryId(categoryPageId)
-              .calloutBadge(buildCalloutBadge(pageData))
-              .build());
+      if (shouldSendPageToRecommender(pageData)) {
+        categoryList.add(
+            BulkSyncCategoryRecommenderRequest.Category.builder()
+                .locale(EN)
+                .categoryId(categoryPageId)
+                .calloutBadge(buildCalloutBadge(pageData))
+                .build());
+      }
     }
 
     BulkSyncCategoryRecommenderRequest bulkRequest =
@@ -271,5 +292,33 @@ public class CimpressRecommenderService implements RecommenderService {
         .badgePromotionStartDate(firstItem.optString(BADGE_PROMOTION_START_DATE))
         .badgePromotionEndDate(firstItem.optString(BADGE_PROMOTION_END_DATE))
         .build();
+  }
+
+  private boolean shouldSendPageToRecommender(JSONObject pageData) {
+
+    // 1. Check displayName
+    String displayName = pageData.optString(DISPLAY_NAME, "").toLowerCase();
+
+    if (displayName.contains(TEST) || displayName.contains(DUMMY) || displayName.contains(REVIEW)) {
+      return false;
+    }
+
+    // 2. Check tags
+    JSONObject metadata = pageData.optJSONObject(CONTENTFUL_METADATA);
+    if (metadata == null) return true; // no tags → allow
+
+    JSONArray tags = metadata.optJSONArray(TAGS);
+    if (tags == null || tags.isEmpty()) return true; // no tags → allow
+
+    for (int i = 0; i < tags.length(); i++) {
+      JSONObject tag = tags.getJSONObject(i);
+      String tagId = tag.optString(ID);
+
+      if (TEST.equalsIgnoreCase(tagId)) {
+        return false; // block if tag = test
+      }
+    }
+
+    return true;
   }
 }

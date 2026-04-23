@@ -15,6 +15,7 @@ public class SitemapConstant {
   public static final String TEST = "test";
   public static final String REVIEW = "review";
   public static final String DUMMY = "dummy";
+  public static final String DEMO = "demo";
   public static final String PUBLISHED_AT = "publishedAt";
   public static final String PRODUCT_PAGE_COLLECTION = "productPageCollection";
   public static final String CATEGORY_PAGE_COLLECTION = "categoryPageCollection";

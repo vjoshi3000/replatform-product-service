@@ -19,6 +19,7 @@ import static com.tradeprint.product.service.constant.ContentfulConstant.TAGS;
 import static com.tradeprint.product.service.constant.ProductConstant.EN;
 import static com.tradeprint.product.service.constant.ServiceNames.RECOMMENDER_SERVICE;
 import static com.tradeprint.product.service.constant.SitemapConstant.DATA;
+import static com.tradeprint.product.service.constant.SitemapConstant.DEMO;
 import static com.tradeprint.product.service.constant.SitemapConstant.DUMMY;
 import static com.tradeprint.product.service.constant.SitemapConstant.ITEMS;
 import static com.tradeprint.product.service.constant.SitemapConstant.REVIEW;
@@ -90,7 +91,15 @@ public class CimpressRecommenderService implements RecommenderService {
       throw new BusinessException(
           ErrorCode.UNPROCESSABLE_ENTITY,
           String.format(
-              "Recommender sync skipped | contentType: %s | contentId: %s | reason: test/dummy/review page or test tag",
+              "Recommender sync skipped | contentType: %s | contentId: %s | reason: test/dummy/review/demo page or test tag",
+              request.getContentType(), request.getContentId()));
+    }
+
+    if (pageData.optJSONObject(SEARCHABLE_CONTENT) == null) {
+      throw new BusinessException(
+          ErrorCode.UNPROCESSABLE_ENTITY,
+          String.format(
+              "Searchable content is missing | contentType: %s | contentId: %s",
               request.getContentType(), request.getContentId()));
     }
 
@@ -204,6 +213,12 @@ public class CimpressRecommenderService implements RecommenderService {
       if (pageData == null) continue;
 
       if (shouldSendPageToRecommender(pageData)) {
+        if (pageData.optJSONObject(SEARCHABLE_CONTENT) == null) {
+          log.warn(
+              "Skipping ProductPage with missing searchable content | productPageId: {}",
+              productPageId);
+          continue;
+        }
         itemList.add(
             BulkSyncProductRecommenderRequest.Item.builder()
                 .locale(EN)
@@ -238,6 +253,12 @@ public class CimpressRecommenderService implements RecommenderService {
       if (pageData == null) continue;
 
       if (shouldSendPageToRecommender(pageData)) {
+        if (pageData.optJSONObject(SEARCHABLE_CONTENT) == null) {
+          log.warn(
+              "Skipping CategoryPage with missing searchable content | categoryPageId: {}",
+              categoryPageId);
+          continue;
+        }
         categoryList.add(
             BulkSyncCategoryRecommenderRequest.Category.builder()
                 .locale(EN)
@@ -299,7 +320,10 @@ public class CimpressRecommenderService implements RecommenderService {
     // 1. Check displayName
     String displayName = pageData.optString(DISPLAY_NAME, "").toLowerCase();
 
-    if (displayName.contains(TEST) || displayName.contains(DUMMY) || displayName.contains(REVIEW)) {
+    if (displayName.contains(TEST)
+        || displayName.contains(DUMMY)
+        || displayName.contains(REVIEW)
+        || displayName.contains(DEMO)) {
       return false;
     }
 

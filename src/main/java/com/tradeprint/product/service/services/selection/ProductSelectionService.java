@@ -69,8 +69,10 @@ public class ProductSelectionService {
     }
   }
 
-  public CommercetoolsProduct expandedProductSelection(String productKey, String tenant) {
-    CommercetoolsProduct product = backboneService.getExpandedProductSelection(productKey, tenant);
+  public CommercetoolsProduct expandedProductSelection(
+      String productKey, String variantId, String tenant) {
+    CommercetoolsProduct product =
+        backboneService.getExpandedProductSelection(productKey, variantId, tenant);
     String categoryId = extractCategoryId(product);
 
     if (categoryId == null) {

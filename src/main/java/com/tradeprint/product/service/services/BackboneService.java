@@ -41,9 +41,10 @@ public class BackboneService {
   }
 
   @SneakyThrows
-  public CommercetoolsProduct getExpandedProductSelection(String productKey, String tenant) {
+  public CommercetoolsProduct getExpandedProductSelection(
+      String productKey, String variantId, String tenant) {
     Response<CommercetoolsProduct> response =
-        backboneClient.getExpandedProduct(productKey, tenant).execute();
+        backboneClient.getExpandedProduct(productKey, variantId, tenant).execute();
     retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
         response,
         BACKBONE_SERVICE,

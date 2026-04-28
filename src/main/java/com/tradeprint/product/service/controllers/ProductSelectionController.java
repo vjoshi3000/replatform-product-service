@@ -65,7 +65,7 @@ public class ProductSelectionController {
         @ApiResponse(responseCode = "500", description = "Server error"),
         @ApiResponse(responseCode = "400", description = "Invalid input")
       })
-  @GetMapping("/tenants/{tenant}/products/{productKey}/normalized/expanded")
+  @GetMapping("/tenants/{tenant}/products/{productKey}/{variantId}/normalized/expanded")
   public CommercetoolsProduct expandedProductSelection(
       @Parameter(
               description = "Tenant identifier",
@@ -75,8 +75,9 @@ public class ProductSelectionController {
               })
           @PathVariable
           String tenant,
-      @PathVariable String productKey) {
-    log.info("Fetching expanded data for productId: {}", productKey);
-    return productSelectionService.expandedProductSelection(productKey, tenant);
+      @PathVariable String productKey,
+      @PathVariable String variantId) {
+    log.info("Fetching expanded data for productKey: {} and variantId: {}", productKey, variantId);
+    return productSelectionService.expandedProductSelection(productKey, variantId, tenant);
   }
 }

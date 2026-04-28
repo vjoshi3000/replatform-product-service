@@ -9,7 +9,7 @@ import retrofit2.http.Path;
 import retrofit2.http.Query;
 
 public interface BackboneClient {
-  @GET("products/v2/products/{productKey}/normalized/expanded?cached=true&staged=false")
+  @GET("products/v2/products/{productKey}/normalized/expanded")
   Call<CommercetoolsProduct> getExpandedProduct(
       @Path("productKey") String productKey, @Header("x-tenant") String tenant);
 

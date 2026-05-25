@@ -19,5 +19,7 @@ public class CommercetoolsProduct {
   private String mcpProductName;
   private CommercetoolsProductMasterData masterData;
   private boolean ruleBased;
+  private boolean test;
+  private String productModelVersion;
   private Map<String, String> categories;
 }

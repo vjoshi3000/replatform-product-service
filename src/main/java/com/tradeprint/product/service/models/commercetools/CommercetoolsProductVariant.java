@@ -17,5 +17,7 @@ public class CommercetoolsProductVariant {
 
   private List<CommercetoolsProductAttribute> attributes;
 
+  private String status;
+
   private Boolean isMatchingVariant;
 }

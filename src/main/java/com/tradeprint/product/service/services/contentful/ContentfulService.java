@@ -2264,28 +2264,15 @@ public class ContentfulService {
   }
 
   /**
-   * Determines whether a Contentful entry was created by the automated sync process rather than
-   * authored manually by a user in Contentful.
-   *
-   * <p>We distinguish the two by comparing the entry's {@code createdBy} user against the tenant's
-   * configured sync service-account user: entries created by that account originated from the sync,
-   * while anything else was created manually and must be preserved.
-   *
-   * <p>The method fails safe by returning {@code true} (treat as sync-created) whenever the origin
-   * cannot be determined — no sync user configured, missing entry/metadata, or a lookup error — so
-   * that the sync's normal clean-up behaviour is preserved when in doubt.
-   *
-   * @param tenant the tenant whose sync user configuration should be used
-   * @param entryId the Contentful entry id to inspect
-   * @return {@code true} if the entry was (or is assumed to have been) created by the automated
-   *     sync; {@code false} only when it can be confirmed as manually authored
+   * Returns {@code true} if the Contentful entry was created by the automated sync rather than
+   * authored manually, by comparing its {@code createdBy} user against the tenant's configured sync
+   * user. Fails safe to {@code true} when the origin can't be determined.
    */
   private boolean wasCreatedByAutomatedSync(String tenant, String entryId) {
     String syncUserId =
         tenantConfigurationService.getTenantConfiguration(tenant).getContentfulSyncUserId();
     // No sync user configured: we can't tell origins apart, so preserve current behaviour and treat
-    // everything as
-    // sync-created.
+    // everything as sync-created.
     if (syncUserId == null || syncUserId.isBlank()) {
       return true;
     }

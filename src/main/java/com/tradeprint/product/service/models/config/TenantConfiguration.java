@@ -37,4 +37,6 @@ public class TenantConfiguration {
 
   // Recommender replated configuration
   private String recommenderBaseUrl;
+
+  private String contentfulSyncUserId;
 }

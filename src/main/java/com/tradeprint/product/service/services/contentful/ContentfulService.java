@@ -40,6 +40,7 @@ import com.tradeprint.product.service.models.commercetools.CommercetoolsProductA
 import com.tradeprint.product.service.models.commercetools.CommercetoolsProductAttributeValue;
 import com.tradeprint.product.service.models.commercetools.CommercetoolsProductVariant;
 import com.tradeprint.product.service.models.contentful.*;
+import com.tradeprint.product.service.services.configuration.TenantConfigurationService;
 import com.tradeprint.product.service.utils.contentful.ContentfulQueryBuilder;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -96,6 +97,7 @@ public class ContentfulService {
   private final ContentfulClient contentfulClient;
   private final RetrofitResponseCodeHandler responseCodeHandler;
   private final ContentfulEntryService contentfulEntryService;
+  private final TenantConfigurationService tenantConfigurationService;
 
   /**
    * Queries a Contentful entry by its ID for a specific tenant.
@@ -1799,11 +1801,21 @@ public class ContentfulService {
         updatedAttributeLinks.add(createLink(existingAttr.getAttributeId()));
         processedIncomingNames.add(attrName);
       } else {
-        // Attribute no longer present in commercetools -> schedule deletion
-        if (!("PPAG Size".equals(existingAttr.getAttributeName()) && !ppagAttrs.isEmpty())) {
+        // Attribute no longer present in commercetools.
+        if ("PPAG Size".equals(existingAttr.getAttributeName()) && !ppagAttrs.isEmpty()) {
+          continue;
+        }
+        // Only delete attributes the sync itself created; anything else was authored manually.
+        if (wasCreatedByAutomatedSync(tenant, existingAttr.getAttributeId())) {
           toDeleteIds.add(existingAttr.getAttributeId());
           log.info(
               "Scheduling deletion of Contentful attribute {} (name='{}') because it's not in commercetools",
+              existingAttr.getAttributeId(),
+              attrName);
+        } else {
+          updatedAttributeLinks.add(createLink(existingAttr.getAttributeId()));
+          log.info(
+              "Preserving manually-created Contentful attribute {} (name='{}') not in commercetools",
               existingAttr.getAttributeId(),
               attrName);
         }
@@ -2249,6 +2261,41 @@ public class ContentfulService {
 
   private CMAResource createLink(String id) {
     return new CMALink(new CMAEntry().setId(id));
+  }
+
+  /**
+   * Returns {@code true} if the Contentful entry was created by the automated sync rather than
+   * authored manually, by comparing its {@code createdBy} user against the tenant's configured sync
+   * user. Fails safe to {@code true} when the origin can't be determined.
+   */
+  private boolean wasCreatedByAutomatedSync(String tenant, String entryId) {
+    String syncUserId =
+        tenantConfigurationService.getTenantConfiguration(tenant).getContentfulSyncUserId();
+    // No sync user configured: we can't tell origins apart, so preserve current behaviour and treat
+    // everything as sync-created.
+    if (syncUserId == null || syncUserId.isBlank()) {
+      return true;
+    }
+    try {
+      CMAEntry entry = contentfulEntryService.fetchOne(tenant, entryId);
+      // Missing entry or metadata: can't read the creator, so fail safe to sync-created.
+      if (entry == null || entry.getSystem() == null) {
+        return true;
+      }
+      CMALink createdBy = entry.getSystem().getCreatedBy();
+      if (createdBy == null) {
+        return true;
+      }
+      // Created by the configured sync user => automated; any other user => manually authored.
+      return syncUserId.equals(createdBy.getId());
+    } catch (Exception e) {
+      log.warn(
+          "Could not resolve createdBy for entry {} on tenant {} — treating as sync-created",
+          entryId,
+          tenant,
+          e);
+      return true;
+    }
   }
 
   private boolean isValidForSync(CommercetoolsProductAttribute attribute, boolean isRuleBased) {

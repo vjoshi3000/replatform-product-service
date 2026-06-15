@@ -23,6 +23,9 @@ import org.springframework.stereotype.Component;
 public class ContentfulCommonMethods {
   private static ContentfulService contentfulService = null;
 
+  /** Shared, thread-safe mapper reused across static patch-building helpers. */
+  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
   @Autowired
   public ContentfulCommonMethods(ContentfulService contentfulService) {
     ContentfulCommonMethods.contentfulService = contentfulService;
@@ -76,16 +79,15 @@ public class ContentfulCommonMethods {
    */
   private static ArrayNode buildPatchOperations(
       ContentfulEntry sourceEntry, Set<String> excludedKeys) {
-    ObjectMapper objectMapper = new ObjectMapper();
-    ArrayNode patchOps = objectMapper.createArrayNode();
+    ArrayNode patchOps = OBJECT_MAPPER.createArrayNode();
     sourceEntry.getFields().entrySet().stream()
         .filter(entry -> !excludedKeys.contains(entry.getKey()))
         .forEach(
             entry -> {
-              ObjectNode op = objectMapper.createObjectNode();
+              ObjectNode op = OBJECT_MAPPER.createObjectNode();
               op.put("op", "add");
               op.put("path", "/fields/" + entry.getKey());
-              op.set("value", objectMapper.valueToTree(entry.getValue()));
+              op.set("value", OBJECT_MAPPER.valueToTree(entry.getValue()));
               patchOps.add(op);
             });
     return patchOps;

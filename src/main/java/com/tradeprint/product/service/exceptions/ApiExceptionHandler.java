@@ -319,14 +319,6 @@ public class ApiExceptionHandler {
   /**
    * Logs an API failure at a level and verbosity appropriate to its HTTP status.
    *
-   * <ul>
-   *   <li><b>404</b> - WARN without a stack trace, so Sentry records it as a warning (an expected
-   *       "not found"), not an error.
-   *   <li><b>400 / 422</b> - ERROR without a stack trace; these are known client errors whose cause
-   *       we already understand, so the trace adds only noise.
-   *   <li><b>Everything else</b> (other 4xx and all 5xx) - ERROR with the full stack trace.
-   * </ul>
-   *
    * @param ex The throwable that caused the failure (may be null).
    * @param status The resolved HTTP status of the response.
    */

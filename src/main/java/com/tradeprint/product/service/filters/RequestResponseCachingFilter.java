@@ -15,15 +15,6 @@ import org.springframework.web.util.ContentCachingResponseWrapper;
 /**
  * Wraps incoming requests/responses in caching wrappers so their bodies can be logged after the
  * request has been handled.
- *
- * <p>Only write methods (POST/PUT/PATCH/DELETE) are wrapped. GET/HEAD responses are intentionally
- * left unwrapped so that potentially large response bodies are never buffered in memory just to be
- * skipped during logging.
- *
- * <p>The request is always wrapped (its payload is always logged), but the response is only wrapped
- * for vital (non low-priority) routes. Low-priority routes (category/indexing/sync/recommender/
- * sitemap) never log successful response bodies, so buffering them just to discard them wastes
- * memory and a body copy; their error responses are still logged by the global exception handler.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)
@@ -42,8 +33,6 @@ public class RequestResponseCachingFilter extends OncePerRequestFilter {
 
     ContentCachingRequestWrapper requestWrapper = new ContentCachingRequestWrapper(request);
 
-    // Vital routes log the response body, so they need a caching wrapper; low-priority routes do
-    // not, so we let their (potentially large) response stream straight to the client unbuffered.
     if (LoggerConfig.isLowPriorityRoute(request.getRequestURI())) {
       filterChain.doFilter(requestWrapper, response);
       return;

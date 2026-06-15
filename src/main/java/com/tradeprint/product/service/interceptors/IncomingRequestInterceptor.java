@@ -53,9 +53,7 @@ public class IncomingRequestInterceptor implements HandlerInterceptor {
       boolean isError = response.getStatus() >= 400;
       boolean logResponseBody =
           isError || !LoggerConfig.isLowPriorityRoute(request.getRequestURI());
-      // Capture everything off the servlet objects HERE: the request/response are recycled by the
-      // container once this method returns, so the async logger must never touch them. Request
-      // payload is always logged; response body only for vital routes or error responses.
+      // Request payload is always logged; response body only for vital routes or error responses.
       loggingService.logResponse(
           request.getMethod(),
           request.getRequestURI(),

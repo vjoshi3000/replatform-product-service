@@ -16,11 +16,6 @@ public class LoggerConfig {
   /** Maximum number of characters of a body that will be logged before it is truncated. */
   public static final int MAX_BODY_LOG_LENGTH = 10_000;
 
-  /**
-   * Upper bound on the body size we are willing to fully parse into a JSON tree for sanitization.
-   * Bodies larger than this are masked with a cheap linear pass and truncated instead of being
-   * parsed and re-serialized in full, so a single oversized payload cannot dominate CPU/memory.
-   */
   public static final int MAX_BODY_PARSE_LENGTH = 50_000;
 
   /**

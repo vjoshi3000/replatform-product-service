@@ -19,7 +19,6 @@ import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.Request;
 import okio.Buffer;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
 /** LoggingService to log request and response across the project. */
@@ -38,12 +37,6 @@ public class LoggingService {
       Set.of(
           "access_token", "client_secret", "refresh_token", "authorization", "password", "secret");
 
-  /**
-   * Linear-time masker for the paths where we deliberately skip full JSON parsing (oversized or
-   * non-JSON bodies). Matches {@code "field": "value"} for any sensitive field and replaces the
-   * string value with {@code "masked"}. Uses {@code "[^"]*"} (no nested quantifier) to avoid
-   * catastrophic backtracking on large inputs.
-   */
   private static final Pattern SENSITIVE_RAW_PATTERN =
       Pattern.compile(
           "(?i)(\"(?:access_token|client_secret|refresh_token|authorization|password|secret)\""
@@ -82,21 +75,18 @@ public class LoggingService {
    * Logs an incoming response together with the request and response bodies. Used for write methods
    * (POST/PUT/PATCH/DELETE), covering both successful and error responses.
    *
-   * <p>Runs on the dedicated {@code loggingTaskExecutor} so the JSON sanitization/serialization
-   * never blocks the request thread (and therefore never delays the response being flushed to the
-   * client). All servlet state must therefore be read by the caller <em>before</em> invoking this
-   * method and passed in as plain values/bytes — the {@link HttpServletRequest}/{@link
-   * HttpServletResponse} are recycled by the container once the request completes.
+   * <p>The cost of sanitizing/serializing bodies is bounded by {@link #prepareBody} (oversized
+   * payloads skip the full parse), and the actual console write is offloaded by the logback {@code
+   * AsyncAppender}, so this runs cheaply on the request thread.
    *
    * @param method The HTTP method.
    * @param uri The request URI.
    * @param status The HTTP response status.
-   * @param elapsedMs The request duration in milliseconds (measured on the request thread).
+   * @param elapsedMs The request duration in milliseconds.
    * @param requestBytes The raw request body bytes (may be null/empty).
    * @param responseBytes The raw response body bytes, or {@code null} when not captured.
    * @param logResponseBody Whether the response body was meant to be logged (vital route or error).
    */
-  @Async("loggingTaskExecutor")
   public void logResponse(
       String method,
       String uri,
@@ -204,9 +194,6 @@ public class LoggingService {
     if (rawBody == null || rawBody.isBlank()) {
       return "";
     }
-    // Oversized payloads are masked with a cheap linear pass and truncated, skipping the full
-    // parse + recursive sanitize + re-serialize a tree would require. Only ~MAX_BODY_LOG_LENGTH
-    // chars are ever logged anyway, so building the whole tree just to discard it is pure waste.
     if (rawBody.length() > LoggerConfig.MAX_BODY_PARSE_LENGTH) {
       return truncate(maskSensitiveRaw(rawBody));
     }

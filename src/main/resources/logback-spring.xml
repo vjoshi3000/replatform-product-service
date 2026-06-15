@@ -1,15 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration scan="true" scanPeriod="30 seconds">
 
-    <!-- 1) Set the root log level and point it to CONSOLE -->
-    <root level="INFO">
-        <appender-ref ref="CONSOLE" />
-    </root>
+    <!-- 1) Optional: give your application a context name -->
+    <contextName>ProductService</contextName>
 
-    <!-- 2) Optional: give your application a context name -->
-    <contextName>PaymentService</contextName>
-
-    <!-- 3) Define a ConsoleAppender with PatternLayoutEncoder (no %processId) -->
+    <!-- 2) Define a ConsoleAppender with PatternLayoutEncoder (no %processId) -->
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
             <!--
@@ -26,5 +21,29 @@
             </pattern>
         </encoder>
     </appender>
+
+    <!--
+        3) Wrap CONSOLE in an AsyncAppender so no application thread ever blocks on stdout I/O or
+           contends on the console lock. A single appender thread owns all console writes.
+           - discardingThreshold=0 : never silently drop INFO/WARN; keep all events until the queue
+             is genuinely full (default 0 would otherwise drop INFO once 80% full).
+           - neverBlock=false      : when the queue is full, apply back-pressure (block the caller)
+             rather than dropping log lines. Flip to true if dropping is preferable to blocking.
+           - includeCallerData=false: we don't use %line/%caller, so skip the expensive capture.
+           MDC (correlationId) and the thread name are captured at event creation, so the pattern
+           still renders correctly off the appender thread.
+    -->
+    <appender name="ASYNC_CONSOLE" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="CONSOLE" />
+        <queueSize>1024</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>false</neverBlock>
+        <includeCallerData>false</includeCallerData>
+    </appender>
+
+    <!-- 4) Set the root log level and route it through the async console appender -->
+    <root level="INFO">
+        <appender-ref ref="ASYNC_CONSOLE" />
+    </root>
 
 </configuration>

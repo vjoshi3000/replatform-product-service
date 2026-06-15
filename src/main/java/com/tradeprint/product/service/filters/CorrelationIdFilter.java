@@ -30,6 +30,11 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
 
   public static final String X_CORRELATION_ID = "X-Correlation-ID";
 
+  /** MDC key under which the correlation ID is stored; must match the logback pattern. */
+  public static final String CORRELATION_ID_MDC_KEY = "correlationId";
+
+  private final ObjectMapper objectMapper;
+
   @Value("${cimpress.oauth.security.ignoredRoutesList}")
   private String ignoredRoutesRaw;
 
@@ -61,7 +66,6 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
       chain.doFilter(request, response);
       return;
     }
-    ObjectMapper mapper = new ObjectMapper();
     String correlationId = request.getHeader(X_CORRELATION_ID);
     if (correlationId == null || correlationId.isBlank()) {
       correlationId = UUID.randomUUID().toString();
@@ -69,31 +73,29 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
     if (correlationId.length() < 8 || correlationId.length() > 256) {
       sendErrorResponse(
           response,
-          mapper,
           String.format(
               "Request Header '%s': Invalid value (%s) Minimum length: 8 and Maximum: 256.",
               X_CORRELATION_ID, correlationId));
       return;
     }
-    MDC.put("correlationId", correlationId);
+    MDC.put(CORRELATION_ID_MDC_KEY, correlationId);
     try {
       response.setHeader(X_CORRELATION_ID, correlationId);
       chain.doFilter(request, response);
     } finally {
-      MDC.remove(X_CORRELATION_ID);
+      MDC.remove(CORRELATION_ID_MDC_KEY);
     }
   }
 
   @SneakyThrows
-  private void sendErrorResponse(
-      HttpServletResponse response, ObjectMapper mapper, String message) {
+  private void sendErrorResponse(HttpServletResponse response, String message) {
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
     response.setStatus(HttpStatus.BAD_REQUEST.value());
 
     ApiError apiError = ApiError.builder().status(HttpStatus.BAD_REQUEST).message(message).build();
 
     PrintWriter out = response.getWriter();
-    out.println(mapper.writeValueAsString(apiError));
+    out.println(objectMapper.writeValueAsString(apiError));
     out.flush();
   }
 

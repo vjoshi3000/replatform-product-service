@@ -36,12 +36,15 @@ public class SetActiveSyncService implements ProductSyncService {
 
   private final ContentfulService contentfulService;
   private final ProductOrchestrationService productOrchestrationService;
+  private final ObjectMapper objectMapper;
 
   public SetActiveSyncService(
       ContentfulService contentfulService,
-      ProductOrchestrationService productOrchestrationService) {
+      ProductOrchestrationService productOrchestrationService,
+      ObjectMapper objectMapper) {
     this.contentfulService = contentfulService;
     this.productOrchestrationService = productOrchestrationService;
+    this.objectMapper = objectMapper;
   }
 
   @Override
@@ -189,7 +192,6 @@ public class SetActiveSyncService implements ProductSyncService {
   }
 
   public void patchProductCurrentVersionToTrue(ContentfulProductEntry productEntry, String tenant) {
-    ObjectMapper objectMapper = new ObjectMapper();
     ArrayNode productPatchOps = objectMapper.createArrayNode();
     ObjectNode patchOperation = objectMapper.createObjectNode();
 

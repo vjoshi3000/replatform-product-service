@@ -2,196 +2,266 @@ package com.tradeprint.product.service.utils.logger;
 
 import static com.tradeprint.product.service.constant.CommonConstant.START_TIME;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.Request;
 import okio.Buffer;
-import org.json.JSONException;
-import org.json.JSONObject;
 import org.springframework.stereotype.Component;
 
-/** LoggingService to log request and response across project. */
+/** LoggingService to log request and response across the project. */
 @Slf4j
 @Component
 public class LoggingService {
-  private final Set<String> removeFields = Set.of("access_token", "client_secret");
 
   /**
-   * Prepares a JSON object containing details from the HttpServletRequest for logging purposes.
-   *
-   * @param req The HttpServletRequest object containing details of the HTTP request.
-   * @return A JSONObject containing request details such as method, URL.
+   * Dedicated, reusable mapper for log sanitization only. Kept separate from the application's
+   * shared bean so log formatting never interacts with custom (de)serializers.
    */
-  private JSONObject prepareLog(HttpServletRequest req) {
-    JSONObject request = new JSONObject();
-    request.put("type", "request ");
-    request.put("method", String.format("%-6s", req.getMethod()));
-    request.put("URL", req.getRequestURL());
+  private static final ObjectMapper LOG_MAPPER = new ObjectMapper();
 
-    return request;
-  }
+  /** Field names (compared case-insensitively) whose values are masked before logging. */
+  private static final Set<String> SENSITIVE_FIELDS =
+      Set.of(
+          "access_token", "client_secret", "refresh_token", "authorization", "password", "secret");
+
+  private static final Pattern SENSITIVE_RAW_PATTERN =
+      Pattern.compile(
+          "(?i)(\"(?:access_token|client_secret|refresh_token|authorization|password|secret)\""
+              + "\\s*:\\s*)\"[^\"]*\"");
 
   /**
-   * Logs details from the HttpServletRequest.
+   * Logs the start of an incoming request (method + URI). Bodies are not logged here because they
+   * have not been read yet at this point in the request lifecycle.
    *
-   * @param req The HttpServletRequest object containing details of the HTTP request to log.
+   * @param req The HttpServletRequest to log.
    */
   public void log(HttpServletRequest req) {
     log.info(
-        "Request  || PRODUCT-SERVICE  || {} || {} \n",
+        "Request  || PRODUCT-SERVICE  || {} || {}",
         String.format("%-6s", req.getMethod()),
         req.getRequestURI());
   }
 
+  /**
+   * Logs an incoming response without its body. Used for GET/HEAD requests where the response body
+   * may be large and is not useful to log in full.
+   *
+   * @param req The originating HttpServletRequest.
+   * @param res The HttpServletResponse being returned.
+   */
   public void log(HttpServletRequest req, HttpServletResponse res) {
-    Long start = (Long) req.getAttribute(START_TIME);
-    long duration = System.currentTimeMillis() - start;
     log.info(
-        "Response || PRODUCT-SERVICE  || {} || {} || {} ||  {}  \n",
+        "Response || PRODUCT-SERVICE  || {} || {} || {} || {}",
         String.format("%-6s", req.getMethod()),
-        String.format("%-7s", duration + "ms"),
+        String.format("%-7s", elapsedMillis(req) + "ms"),
         req.getRequestURI(),
         res.getStatus());
   }
 
   /**
-   * Logs details from the HttpServletRequest.
+   * Logs an incoming response together with the request and response bodies. Used for write methods
+   * (POST/PUT/PATCH/DELETE), covering both successful and error responses.
    *
-   * @param req The HttpServletRequest object containing details of the HTTP request to log.
-   * @param body The Body object containing details of the POST/PUT request body.
+   * <p>The cost of sanitizing/serializing bodies is bounded by {@link #prepareBody} (oversized
+   * payloads skip the full parse), and the actual console write is offloaded by the logback {@code
+   * AsyncAppender}, so this runs cheaply on the request thread.
+   *
+   * @param method The HTTP method.
+   * @param uri The request URI.
+   * @param status The HTTP response status.
+   * @param elapsedMs The request duration in milliseconds.
+   * @param requestBytes The raw request body bytes (may be null/empty).
+   * @param responseBytes The raw response body bytes, or {@code null} when not captured.
+   * @param logResponseBody Whether the response body was meant to be logged (vital route or error).
    */
-  public void log(HttpServletRequest req, Object body) {
-    JSONObject jsonBody = prepareJson(body);
-
+  public void logResponse(
+      String method,
+      String uri,
+      int status,
+      long elapsedMs,
+      byte[] requestBytes,
+      byte[] responseBytes,
+      boolean logResponseBody) {
+    String responseBodyText;
+    if (!logResponseBody) {
+      // Successful low-priority route: body intentionally skipped to keep log volume down.
+      responseBodyText = "not-logged (low-priority success)";
+    } else if (responseBytes == null) {
+      // Vital-route/error body we wanted to log but did not buffer (e.g. low-priority error, whose
+      // body the response wrapper skips); the error itself is logged by ApiExceptionHandler.
+      responseBodyText = "not-logged (see exception log)";
+    } else {
+      responseBodyText = prepareBody(bytesToString(responseBytes));
+    }
     log.info(
-        "Request  || PRODUCT-SERVICE  || {} || {} \n{}\n{}\n",
-        String.format("%-6s", req.getMethod()),
-        req.getRequestURI(),
-        prepareLog(req),
-        jsonBody.toString());
+        "Response || PRODUCT-SERVICE  || {} || {} || {} || {}"
+            + " || Request Body : {} || Response Body: {}",
+        String.format("%-6s", method),
+        String.format("%-7s", elapsedMs + "ms"),
+        uri,
+        status,
+        prepareBody(bytesToString(requestBytes)),
+        responseBodyText);
+  }
+
+  private String bytesToString(byte[] bytes) {
+    return bytes == null ? "" : new String(bytes, StandardCharsets.UTF_8);
   }
 
   /**
-   * Logs details from the okhttp's Request.
+   * Logs an outgoing (OkHttp) request and its body.
    *
-   * @param req The Request object containing details of the HTTP request to log.
+   * @param req The OkHttp Request to log.
+   * @param etag Correlation tag linking this request to its response log line.
    */
   public void log(Request req, String etag) {
     try {
-      JSONObject logReq = null;
+      String body = "";
       if (req.body() != null) {
         Buffer buffer = new Buffer();
         req.body().writeTo(buffer);
-        String requestBodyString = buffer.readUtf8();
-        logReq = prepareJson(requestBodyString);
-        maskFields(logReq);
+        body = prepareBody(buffer.readUtf8());
       }
-      if (logReq == null) {
-        logReq = new JSONObject();
-      }
-      String method = req.method();
-      String paddedMethod = String.format("%-6s", method);
-
-      logReq.put("type", "request");
-      logReq.put("method", paddedMethod);
-      logReq.put("URL", req.url());
-      log.info("Request  || {} || {} || {} ||\n{}\n", etag, paddedMethod, req.url(), logReq);
+      log.info(
+          "Request  || {} || {} || {} || {}",
+          etag,
+          String.format("%-6s", req.method()),
+          req.url(),
+          body);
     } catch (IOException exception) {
-      log.error("Request  ||{}||\n\n{}", etag, exception.getMessage());
+      log.error("Request  || {} || failed to read request body: {}", etag, exception.getMessage());
     }
   }
 
   /**
-   * Logs details from the okhttp's Response.
+   * Logs an outgoing (OkHttp) response with its body. Used for write methods.
    *
-   * @param body object containing details of the POST/PUT request body.
-   * @param status status code for okhttp's Response.
+   * @param body The raw response body (may be null).
+   * @param status The HTTP status code.
+   * @param etag Correlation tag linking this response to its request log line.
+   * @param duration Round-trip duration in milliseconds.
+   * @param requestUrl The URL that was called.
    */
   public void log(String body, int status, String etag, Long duration, String requestUrl) {
-    JSONObject logReq = null;
-    if (body != null) {
-      logReq = prepareJson(body);
-      maskFields(logReq);
-    }
-    if (logReq == null) {
-      logReq = new JSONObject();
-    }
-    logReq.put("type", "response");
-    logReq.put("status", status);
-    logReq.put("URL", requestUrl);
     log.info(
-        "Response || {} || {}|| {} ||  {}  \n{}\n",
+        "Response || {} || {}|| {} || {} || {}",
         etag,
         String.format("%-7s", duration + "ms"),
         requestUrl,
         status,
-        logReq);
+        prepareBody(body));
   }
 
   /**
-   * Provide functionality to mask secrets from log.
+   * Logs an outgoing (OkHttp) response status only, without logging the body. Used for successful
+   * outbound responses, whose bodies are intentionally not logged to keep log volume down.
    *
-   * @param jsonObject object from which data will be masked
+   * @param status The HTTP status code.
+   * @param etag Correlation tag linking this response to its request log line.
+   * @param duration Round-trip duration in milliseconds.
+   * @param requestUrl The URL that was called.
    */
-  private void maskFields(JSONObject jsonObject) {
-    removeFields.forEach(
-        field -> {
-          if (jsonObject.has(field)) {
-            jsonObject.put(field, "masked");
-          }
-        });
+  public void logResponseStatusOnly(int status, String etag, Long duration, String requestUrl) {
+    log.info(
+        "Response || {} || {}|| {} || {} || body-not-logged (success)",
+        etag,
+        String.format("%-7s", duration + "ms"),
+        requestUrl,
+        status);
   }
 
-  public JSONObject prepareJson(Object logObj) {
-    JSONObject logJson = new JSONObject();
-    if (logObj instanceof String logObjString) {
-      try {
-        JSONObject body = new JSONObject(logObjString);
-        maskFields(body);
-        logJson.put("body", body);
-      } catch (JSONException exception) {
-        logJson.put("body", logObj);
-        return logJson;
-      }
-    } else {
-      JSONObject body = new JSONObject(logObj);
-      logJson.put("body", body);
+  /**
+   * Prepares a body for logging: parses JSON, masks sensitive fields, drops null fields and
+   * truncates oversized payloads. Non-JSON bodies are logged as-is (truncated).
+   *
+   * @param rawBody The raw body string.
+   * @return A sanitized, log-safe representation of the body.
+   */
+  public String prepareBody(String rawBody) {
+    if (rawBody == null || rawBody.isBlank()) {
+      return "";
     }
-    String responseAsNotNull = removeNullFieldsFromBody(logJson.get("body").toString());
+    if (rawBody.length() > LoggerConfig.MAX_BODY_PARSE_LENGTH) {
+      return truncate(maskSensitiveRaw(rawBody));
+    }
     try {
-      JSONObject cleanBody = new JSONObject(responseAsNotNull);
-      logJson.put("body", cleanBody);
-    } catch (JSONException e) {
-      // Fallback to original body in case cleaning process breaks the structure
+      JsonNode node = LOG_MAPPER.readTree(rawBody);
+      sanitize(node);
+      return truncate(LOG_MAPPER.writeValueAsString(node));
+    } catch (JsonProcessingException exception) {
+      // Not valid JSON (e.g. plain text or HTML error page): mask sensitive values, log truncated.
+      return truncate(maskSensitiveRaw(rawBody));
     }
-    return logJson;
   }
 
-  public String removeNullFieldsFromBody(String bodyAsString) {
-    while (bodyAsString.contains(":null")) {
-      int nullIndex = bodyAsString.indexOf("null");
-      int keyIndex = 0;
-      for (int i = nullIndex; i >= 0; i--) {
-        if (bodyAsString.charAt(i) == '{' || bodyAsString.charAt(i) == ',') {
-          keyIndex = i;
-          break;
+  /** Masks sensitive string fields without parsing, for the oversized/non-JSON logging paths. */
+  private String maskSensitiveRaw(String raw) {
+    return SENSITIVE_RAW_PATTERN.matcher(raw).replaceAll("$1\"masked\"");
+  }
+
+  /**
+   * Recursively masks sensitive fields and removes null-valued fields from a JSON tree, in place.
+   *
+   * @param node The JSON node to sanitize.
+   */
+  private void sanitize(JsonNode node) {
+    if (node == null) {
+      return;
+    }
+    if (node.isObject()) {
+      ObjectNode objectNode = (ObjectNode) node;
+      List<String> fieldsToRemove = new ArrayList<>();
+      List<String> fieldsToMask = new ArrayList<>();
+      Iterator<Map.Entry<String, JsonNode>> fields = objectNode.fields();
+      while (fields.hasNext()) {
+        Map.Entry<String, JsonNode> entry = fields.next();
+        JsonNode value = entry.getValue();
+        if (value == null || value.isNull()) {
+          fieldsToRemove.add(entry.getKey());
+        } else if (SENSITIVE_FIELDS.contains(entry.getKey().toLowerCase())) {
+          fieldsToMask.add(entry.getKey());
+        } else {
+          sanitize(value);
         }
       }
-      keyIndex += 1;
-      String toBeReplaced = bodyAsString.substring(keyIndex, nullIndex + 4);
-      bodyAsString = bodyAsString.replace(toBeReplaced, "");
-      bodyAsString =
-          bodyAsString
-              .replace(",}", "}")
-              .replace(",]", "]")
-              .replace("{,", "{")
-              .replace("[,", "[")
-              .replace(",,", ",")
-              .replace("\\,", "\\");
+      fieldsToRemove.forEach(objectNode::remove);
+      fieldsToMask.forEach(field -> objectNode.put(field, "masked"));
+    } else if (node.isArray()) {
+      node.forEach(this::sanitize);
     }
-    return bodyAsString;
+  }
+
+  private String truncate(String value) {
+    if (value == null) {
+      return "";
+    }
+    if (value.length() <= LoggerConfig.MAX_BODY_LOG_LENGTH) {
+      return value;
+    }
+    return value.substring(0, LoggerConfig.MAX_BODY_LOG_LENGTH)
+        + "...[truncated "
+        + (value.length() - LoggerConfig.MAX_BODY_LOG_LENGTH)
+        + " chars]";
+  }
+
+  private long elapsedMillis(HttpServletRequest req) {
+    Object start = req.getAttribute(START_TIME);
+    if (start instanceof Long startTime) {
+      return System.currentTimeMillis() - startTime;
+    }
+    return 0L;
   }
 }

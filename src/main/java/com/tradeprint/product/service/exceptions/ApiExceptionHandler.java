@@ -53,6 +53,9 @@ public class ApiExceptionHandler {
   private final SlackNotificationService slackNotificationService;
   private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
+  /** Log format for failed API requests: status code, reason phrase and the error message. */
+  private static final String FAILURE_LOG_FORMAT = "API request failed [status={} {}]: {}";
+
   /**
    * Handles HttpMessageNotReadableException and converts it into a BAD_REQUEST response with a
    * specific error message.
@@ -63,7 +66,6 @@ public class ApiExceptionHandler {
   @ExceptionHandler(HttpMessageNotReadableException.class)
   protected ResponseEntity<Object> handleHttpMessageNotReadable(
       HttpMessageNotReadableException ex) {
-    log.error("Exception caught during processing", ex);
     Throwable cause = ex.getMostSpecificCause();
     String errorMessage = "Request body does not contain valid JSON." + ex.getMessage();
 
@@ -117,7 +119,6 @@ public class ApiExceptionHandler {
   @ExceptionHandler(HttpMessageNotWritableException.class)
   protected ResponseEntity<Object> handleHttpMessageNotWritable(
       HttpMessageNotWritableException ex) {
-    log.error("Exception caught during processing", ex);
     BusinessException malformedJsonEx =
         new BusinessException(BAD_REQUEST, "Error -> " + ex.getMessage());
     return generateResponseEntityForApiException(malformedJsonEx);
@@ -133,7 +134,6 @@ public class ApiExceptionHandler {
   @ExceptionHandler(MethodArgumentNotValidException.class)
   protected ResponseEntity<Object> handleMethodArgumentNotValid(
       MethodArgumentNotValidException ex) {
-    log.error("Exception caught during processing", ex);
 
     Map<String, String> errorMap =
         ex.getBindingResult().getFieldErrors().stream()
@@ -242,9 +242,8 @@ public class ApiExceptionHandler {
   @ExceptionHandler(value = {BusinessException.class})
   public ResponseEntity<Object> handleApiException(
       BusinessException businessException, WebRequest request) {
-    log.error("Exception caught during processing", businessException);
     sendSlackNotificationForProductSyncIfNeeded(businessException, request);
-    return generateResponseEntityForApiException(businessException);
+    return generateResponseEntityForApiException(businessException, businessException);
   }
 
   /**
@@ -256,11 +255,10 @@ public class ApiExceptionHandler {
   @ExceptionHandler(value = {RuntimeException.class})
   public ResponseEntity<Object> handleRuntimeException(
       RuntimeException runtimeException, WebRequest request) {
-    log.error("Exception caught during processing", runtimeException);
     sendSlackNotificationForProductSyncIfNeeded(runtimeException, request);
 
-    if (runtimeException.getCause() instanceof BusinessException) {
-      generateResponseEntityForApiException((BusinessException) runtimeException.getCause());
+    if (runtimeException.getCause() instanceof BusinessException businessCause) {
+      return generateResponseEntityForApiException(businessCause, runtimeException);
     }
 
     if (runtimeException.getCause() instanceof ExecutionException) {
@@ -268,7 +266,7 @@ public class ApiExceptionHandler {
         if (runtimeException.getCause().getMessage().contains(code.name())) {
           BusinessException businessException =
               new BusinessException(code, runtimeException.getCause().getCause().getMessage());
-          return generateResponseEntityForApiException(businessException);
+          return generateResponseEntityForApiException(businessException, runtimeException);
         }
       }
     }
@@ -279,7 +277,7 @@ public class ApiExceptionHandler {
           new BusinessException(SERVER_ERROR, runtimeException.getCause().getMessage());
     }
 
-    return generateResponseEntityForApiException(businessException);
+    return generateResponseEntityForApiException(businessException, runtimeException);
   }
 
   /**
@@ -290,7 +288,21 @@ public class ApiExceptionHandler {
    */
   private ResponseEntity<Object> generateResponseEntityForApiException(
       BusinessException businessException) {
+    return generateResponseEntityForApiException(businessException, businessException);
+  }
+
+  /**
+   * Generates a ResponseEntity for the given BusinessException and logs the failure using the
+   * original throwable, so 5xx errors retain a meaningful stack trace.
+   *
+   * @param businessException The BusinessException used to build the response.
+   * @param originalException The original throwable to log (carries the real stack trace).
+   * @return ResponseEntity with the appropriate error response.
+   */
+  private ResponseEntity<Object> generateResponseEntityForApiException(
+      BusinessException businessException, Throwable originalException) {
     HttpStatus status = mapErrorCodeWithHttpStatus(businessException);
+    logApiException(originalException, status);
     ApiError apiError =
         ApiError.builder()
             .details(businessException.getDetails())
@@ -302,6 +314,28 @@ public class ApiExceptionHandler {
       return new ResponseEntity<>(businessException.getJsonNode(), apiError.getStatus());
     }
     return new ResponseEntity<>(apiError, apiError.getStatus());
+  }
+
+  /**
+   * Logs an API failure at a level and verbosity appropriate to its HTTP status.
+   *
+   * @param ex The throwable that caused the failure (may be null).
+   * @param status The resolved HTTP status of the response.
+   */
+  private void logApiException(Throwable ex, HttpStatus status) {
+    String message = ex != null ? ex.getMessage() : null;
+    int code = status.value();
+    if (code == HttpStatus.NOT_FOUND.value()) {
+      // Expected "not found": WARN without a stack trace, so Sentry does not flag it as an error.
+      log.warn(FAILURE_LOG_FORMAT, code, status.getReasonPhrase(), message);
+    } else if (code == HttpStatus.BAD_REQUEST.value()
+        || code == HttpStatus.UNPROCESSABLE_ENTITY.value()) {
+      // Known client errors: ERROR, but without a stack trace - we already understand the cause.
+      log.error(FAILURE_LOG_FORMAT, code, status.getReasonPhrase(), message);
+    } else {
+      // Every other error (other 4xx and all 5xx): ERROR with the full stack trace.
+      log.error(FAILURE_LOG_FORMAT, code, status.getReasonPhrase(), message, ex);
+    }
   }
 
   /**

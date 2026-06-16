@@ -24,6 +24,8 @@ import lombok.extern.slf4j.Slf4j;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class ProductSelection implements CoreProductSelection {
+  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
   @Schema(description = "Name of the product selection", example = "Size")
   @NotBlank(message = "key cannot be blank")
   private String key;
@@ -35,17 +37,16 @@ public class ProductSelection implements CoreProductSelection {
   public static String getJSONString(List<ProductSelection> selections)
       throws JsonProcessingException {
     try {
-      ObjectMapper objectMapper = new ObjectMapper();
-      ObjectNode selectionJson = objectMapper.createObjectNode();
+      ObjectNode selectionJson = OBJECT_MAPPER.createObjectNode();
       if (selections == null) return null;
       selections.forEach(
           productSelection -> {
             selectionJson.putPOJO(productSelection.getKey(), productSelection.getValue());
           });
-      return objectMapper.writeValueAsString(selectionJson);
+      return OBJECT_MAPPER.writeValueAsString(selectionJson);
     } catch (JsonProcessingException jsonProcessingException) {
       log.error(
-          "Unable to convert productselections to json", jsonProcessingException.getMessage());
+          "Unable to convert productselections to json: {}", jsonProcessingException.getMessage());
     }
     return null;
   }

@@ -13,9 +13,11 @@ import org.springframework.stereotype.Service;
 public class SetCurrentSyncService implements ProductSyncService {
 
   private final ContentfulService contentfulService;
+  private final ObjectMapper objectMapper;
 
-  public SetCurrentSyncService(ContentfulService contentfulService) {
+  public SetCurrentSyncService(ContentfulService contentfulService, ObjectMapper objectMapper) {
     this.contentfulService = contentfulService;
+    this.objectMapper = objectMapper;
   }
 
   @Override
@@ -35,7 +37,6 @@ public class SetCurrentSyncService implements ProductSyncService {
   }
 
   public void patchProductCurrentVersionToTrue(ContentfulProductEntry productEntry, String tenant) {
-    ObjectMapper objectMapper = new ObjectMapper();
     ArrayNode productPatchOps = objectMapper.createArrayNode();
     ObjectNode patchOperation = objectMapper.createObjectNode();
 

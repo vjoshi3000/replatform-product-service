@@ -38,6 +38,15 @@ public class OkhttpInterceptor implements Interceptor {
     loggingService.log(request, etag);
     Response response = chain.proceed(request);
     long duration = System.currentTimeMillis() - startTime;
+    String requestUrl = request.url().toString();
+
+    // Successful responses: never log the body (it may be large and is not vital), just the status.
+    if (response.code() < 400) {
+      loggingService.logResponseStatusOnly(response.code(), etag, duration, requestUrl);
+      return response;
+    }
+
+    // Error responses (>= 400): always log the body, regardless of method or route.
     ResponseBody responseBody = response.body();
     if (responseBody != null) {
       String responseBodyString = responseBody.string();
@@ -47,10 +56,9 @@ public class OkhttpInterceptor implements Interceptor {
           ResponseBody.create(
               responseBodyString.getBytes(StandardCharsets.UTF_8), responseBody.contentType());
       response = response.newBuilder().body(newResponseBody).build();
-      loggingService.log(
-          responseBodyString, response.code(), etag, duration, request.url().toString());
+      loggingService.log(responseBodyString, response.code(), etag, duration, requestUrl);
     } else {
-      loggingService.log(null, response.code(), etag, duration, request.url().toString());
+      loggingService.log(null, response.code(), etag, duration, requestUrl);
     }
     return response;
   }

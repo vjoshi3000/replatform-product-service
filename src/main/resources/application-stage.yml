@@ -17,11 +17,13 @@ cart:
 sentry:
   dsn: https://8eb0ff67d2e523d361cb95de2a188579@o4510108730261504.ingest.de.sentry.io/4510561001603152
   send-default-pii: true
+  tags:
+    service_name: product-service
   # Capture 100% of transactions for dev/local (Lower this in prod!)
   traces-sample-rate: 1.0
   logging:
     minimum-breadcrumb-level: info
-    minimum-event-level: warn
+    minimum-event-level: error
     minimum-level: info
   context-tags:
     - correlationId

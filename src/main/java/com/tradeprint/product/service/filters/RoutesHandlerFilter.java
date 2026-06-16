@@ -32,6 +32,8 @@ public class RoutesHandlerFilter extends RequestContextFilter {
 
   @Autowired private RequestMappingHandlerMapping requestMappingHandlerMapping;
 
+  @Autowired private ObjectMapper objectMapper;
+
   @Value("${cimpress.oauth.security.ignoredRoutesList}")
   private String ignoredRoutesRaw;
 
@@ -59,7 +61,6 @@ public class RoutesHandlerFilter extends RequestContextFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) {
 
-    ObjectMapper mapper = new ObjectMapper();
     HandlerExecutionChain handlerExecutionChain = requestMappingHandlerMapping.getHandler(request);
 
     if (handlerExecutionChain == null && !isIgnoredRoute(request.getRequestURI())) {
@@ -73,11 +74,11 @@ public class RoutesHandlerFilter extends RequestContextFilter {
                       request.getRequestURI()))
               .build();
 
-      log.info(apiError.toString());
+      log.warn(apiError.toString());
       response.setStatus(HttpStatus.NOT_FOUND.value());
       response.setContentType("application/json");
       PrintWriter out = response.getWriter();
-      out.println(mapper.writeValueAsString(apiError));
+      out.println(objectMapper.writeValueAsString(apiError));
       out.flush();
       return;
     }

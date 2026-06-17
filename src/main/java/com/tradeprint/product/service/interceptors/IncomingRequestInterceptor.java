@@ -35,7 +35,12 @@ public class IncomingRequestInterceptor implements HandlerInterceptor {
   @Override
   public boolean preHandle(
       HttpServletRequest request, HttpServletResponse response, Object handler) {
-    if (!LoggerConfig.isRouteIgnored(request.getRequestURI())) {
+    String uri = request.getRequestURI();
+    // Low-priority routes (category/index/sync/recommender/sitemap) skip the request line entirely;
+    // their successes are not logged, and any error is logged in afterCompletion + the exception
+    // handler. We can't know the status yet here, so suppressing the request line is the only way
+    // to keep successful low-priority calls fully silent.
+    if (!LoggerConfig.isRouteIgnored(uri) && !LoggerConfig.isLowPriorityRoute(uri)) {
       loggingService.log(request);
     }
     request.setAttribute(START_TIME, System.currentTimeMillis());
@@ -45,14 +50,19 @@ public class IncomingRequestInterceptor implements HandlerInterceptor {
   @Override
   public void afterCompletion(
       HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
-    if (LoggerConfig.isRouteIgnored(request.getRequestURI())) {
+    String uri = request.getRequestURI();
+    if (LoggerConfig.isRouteIgnored(uri)) {
+      return;
+    }
+
+    boolean isError = response.getStatus() >= 400;
+    // Low-priority success: log nothing (errors fall through and are still logged below).
+    if (LoggerConfig.isLowPriorityRoute(uri) && !isError) {
       return;
     }
 
     if (LoggerConfig.isBodyLoggableMethod(request.getMethod())) {
-      boolean isError = response.getStatus() >= 400;
-      boolean logResponseBody =
-          isError || !LoggerConfig.isLowPriorityRoute(request.getRequestURI());
+      boolean logResponseBody = isError || !LoggerConfig.isLowPriorityRoute(uri);
       // Request payload is always logged; response body only for vital routes or error responses.
       loggingService.logResponse(
           request.getMethod(),

@@ -38,12 +38,12 @@ public class OutgoingRequestCorrelationIdInterceptor implements Interceptor {
     Request request = chain.request();
     String correlationId = MDC.get("correlationId");
     if (correlationId == null) {
-      log.info(
+      log.debug(
           "Correlation ID missing for request {} {}. Generating a new one.",
           request.method(),
           request.url());
       correlationId = UUID.randomUUID().toString();
-      log.info(
+      log.debug(
           "Correlation ID {} assigned to {}{}", correlationId, request.url(), request.method());
     }
     Request requestWithCorrelationId =

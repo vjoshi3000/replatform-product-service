@@ -1,5 +1,6 @@
 package com.tradeprint.product.service.interceptors;
 
+import com.tradeprint.product.service.utils.logger.LoggerConfig;
 import com.tradeprint.product.service.utils.logger.LoggingService;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -34,15 +35,23 @@ public class OkhttpInterceptor implements Interceptor {
   public Response intercept(@NotNull Chain chain) throws IOException {
     long startTime = System.currentTimeMillis();
     Request request = chain.request();
+    String requestUrl = request.url().toString();
+    // Low-priority outbound calls (e.g. commercetools /categories) skip success logging entirely;
+    // only errors are logged below. The request line is suppressed too since success isn't known
+    // yet.
+    boolean lowPriority = LoggerConfig.isLowPriorityRoute(requestUrl);
     String etag = generateEtag();
-    loggingService.log(request, etag);
+    if (!lowPriority) {
+      loggingService.log(request, etag);
+    }
     Response response = chain.proceed(request);
     long duration = System.currentTimeMillis() - startTime;
-    String requestUrl = request.url().toString();
 
     // Successful responses: never log the body (it may be large and is not vital), just the status.
     if (response.code() < 400) {
-      loggingService.logResponseStatusOnly(response.code(), etag, duration, requestUrl);
+      if (!lowPriority) {
+        loggingService.logResponseStatusOnly(response.code(), etag, duration, requestUrl);
+      }
       return response;
     }
 

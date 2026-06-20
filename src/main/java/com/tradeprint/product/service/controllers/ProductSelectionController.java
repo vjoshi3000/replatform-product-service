@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -65,7 +66,7 @@ public class ProductSelectionController {
         @ApiResponse(responseCode = "500", description = "Server error"),
         @ApiResponse(responseCode = "400", description = "Invalid input")
       })
-  @GetMapping("/tenants/{tenant}/products/{productKey}/{variantId}/normalized/expanded")
+  @GetMapping("/tenants/{tenant}/products/{productKey}/normalized/expanded")
   public CommercetoolsProduct expandedProductSelection(
       @Parameter(
               description = "Tenant identifier",
@@ -76,7 +77,7 @@ public class ProductSelectionController {
           @PathVariable
           String tenant,
       @PathVariable String productKey,
-      @PathVariable String variantId) {
+      @RequestParam(required = false) String variantId) {
     log.info("Fetching expanded data for productKey: {} and variantId: {}", productKey, variantId);
     return productSelectionService.expandedProductSelection(productKey, variantId, tenant);
   }

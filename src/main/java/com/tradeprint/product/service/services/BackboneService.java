@@ -10,6 +10,7 @@ import lombok.AllArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import retrofit2.Call;
 import retrofit2.Response;
 
 @Slf4j
@@ -43,8 +44,11 @@ public class BackboneService {
   @SneakyThrows
   public CommercetoolsProduct getExpandedProductSelection(
       String productKey, String variantId, String tenant) {
-    Response<CommercetoolsProduct> response =
-        backboneClient.getExpandedProduct(productKey, variantId, tenant).execute();
+    Call<CommercetoolsProduct> call =
+        (variantId == null || variantId.isBlank())
+            ? backboneClient.getExpandedProduct(productKey, tenant)
+            : backboneClient.getExpandedProduct(productKey, variantId, tenant);
+    Response<CommercetoolsProduct> response = call.execute();
     retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
         response,
         BACKBONE_SERVICE,

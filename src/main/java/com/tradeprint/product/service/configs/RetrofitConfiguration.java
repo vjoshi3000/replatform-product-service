@@ -12,6 +12,7 @@ import com.tradeprint.product.service.clients.retrofit.CommercetoolsClient;
 import com.tradeprint.product.service.clients.retrofit.CommercetoolsOauthClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulGraphqlClient;
+import com.tradeprint.product.service.clients.retrofit.CoreServiceAuthClient;
 import com.tradeprint.product.service.clients.retrofit.EcommerceDeliveryOptionClient;
 import com.tradeprint.product.service.clients.retrofit.LambdaClient;
 import com.tradeprint.product.service.clients.retrofit.ProductConfigurationClient;
@@ -196,6 +197,12 @@ public class RetrofitConfiguration {
   @Bean
   SlackApiClient provideSlackApiClient(@Value("${slack.base-url}") String url) {
     return createRetrofit(url, createHttpClient()).create(SlackApiClient.class);
+  }
+
+  @Bean
+  CoreServiceAuthClient provideCoreServiceAuthClient(
+      @Value("${core-service.auth.url}") String url) {
+    return createRetrofit(url, createHttpClient()).create(CoreServiceAuthClient.class);
   }
 
   @Bean

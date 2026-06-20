@@ -14,6 +14,7 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import io.swagger.v3.oas.models.tags.Tag;
 import java.util.List;
+import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
 import org.springdoc.core.customizers.OperationCustomizer;
 import org.springdoc.core.models.GroupedOpenApi;
@@ -110,14 +111,23 @@ public class OpenApi30Config {
         .build();
   }
 
+  /**
+   * Handler method names for which the X-Correlation-ID header should be documented as optional in
+   * Swagger (these routes are also exempt from auth/correlation-id enforcement).
+   */
+  private static final Set<String> CORRELATION_ID_OPTIONAL_METHODS =
+      Set.of("getCoreServiceToken", "expandedProductSelection");
+
   private OperationCustomizer customOperationCustomizer() {
     return (operation, handlerMethod) -> {
+      boolean correlationIdRequired =
+          !CORRELATION_ID_OPTIONAL_METHODS.contains(handlerMethod.getMethod().getName());
       operation.addParametersItem(
           new HeaderParameter()
               .name("X-Correlation-ID")
               .description("Correlation ID for the request identification and Logging purposes")
               .example("123e4567-e89b-12d3-a456-426614174000")
-              .required(true));
+              .required(correlationIdRequired));
       return operation;
     };
   }

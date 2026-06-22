@@ -32,6 +32,13 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class CtoolsAuthInterceptor implements Interceptor {
 
+  /**
+   * Safety margin (in seconds) subtracted from the token's reported {@code expires_in} so the
+   * cached token is refreshed slightly before it actually expires, covering clock skew and requests
+   * already in flight when expiry is reached.
+   */
+  private static final long TOKEN_EXPIRY_BUFFER_SECONDS = 300;
+
   private final Cache<String, String> tenantCommercetoolTokenCache;
   private final TenantConfigurationService tenantConfigurationService;
   private final CommercetoolsOauthClient commercetoolsOauthClient;
@@ -90,6 +97,7 @@ public class CtoolsAuthInterceptor implements Interceptor {
               .addHeader(AUTHORIZATION, AUTHORIZATION_BEARER_PREFIX + commercetoolToken)
               .url(newUrl.toString())
               .build();
+      response.close();
       response = chain.proceed(newRequest);
     }
 
@@ -116,8 +124,28 @@ public class CtoolsAuthInterceptor implements Interceptor {
             .execute()
             .body();
     String commercetoolsAuthToken = response.getAccessToken();
-    tenantCommercetoolTokenCache.put(tenant, commercetoolsAuthToken);
+    cacheCommercetoolToken(tenant, commercetoolsAuthToken, response.getExpiresIn());
     return commercetoolsAuthToken;
+  }
+
+  /**
+   * Caches the commercetools token with an expiry derived from the token's own {@code expires_in}
+   * (minus a safety buffer) rather than a fixed TTL. The cache's {@code expireAfterWrite} still
+   * acts as an upper bound, so a longer-lived token is capped while a shorter-lived one expires on
+   * time. When the lifetime is unknown the entry falls back to the cache default.
+   */
+  private void cacheCommercetoolToken(String tenant, String token, Long expiresInSeconds) {
+    if (expiresInSeconds == null || expiresInSeconds <= 0) {
+      tenantCommercetoolTokenCache.put(tenant, token);
+      return;
+    }
+    long ttlMillis = Math.max(0, expiresInSeconds - TOKEN_EXPIRY_BUFFER_SECONDS) * 1000L;
+    tenantCommercetoolTokenCache.invoke(
+        tenant,
+        entry -> {
+          entry.setValue(token).setExpiryTime(entry.getStartTime() + ttlMillis);
+          return null;
+        });
   }
 
   /**

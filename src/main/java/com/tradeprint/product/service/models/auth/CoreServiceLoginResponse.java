@@ -9,6 +9,7 @@ public class CoreServiceLoginResponse {
   private String message;
   private boolean success;
   private LoginData data;
+  private String baseUrl;
 
   /** Payload carrying the issued token and its timing metadata. */
   @Data

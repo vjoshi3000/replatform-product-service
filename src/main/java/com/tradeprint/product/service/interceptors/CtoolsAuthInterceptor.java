@@ -34,8 +34,8 @@ public class CtoolsAuthInterceptor implements Interceptor {
 
   /**
    * Safety margin (in seconds) subtracted from the token's reported {@code expires_in} so the
-   * cached token is refreshed slightly before it actually expires, covering clock skew and
-   * requests already in flight when expiry is reached.
+   * cached token is refreshed slightly before it actually expires, covering clock skew and requests
+   * already in flight when expiry is reached.
    */
   private static final long TOKEN_EXPIRY_BUFFER_SECONDS = 300;
 
@@ -130,9 +130,9 @@ public class CtoolsAuthInterceptor implements Interceptor {
 
   /**
    * Caches the commercetools token with an expiry derived from the token's own {@code expires_in}
-   * (minus a safety buffer) rather than a fixed TTL. The cache's {@code expireAfterWrite} still acts
-   * as an upper bound, so a longer-lived token is capped while a shorter-lived one expires on time.
-   * When the lifetime is unknown the entry falls back to the cache default.
+   * (minus a safety buffer) rather than a fixed TTL. The cache's {@code expireAfterWrite} still
+   * acts as an upper bound, so a longer-lived token is capped while a shorter-lived one expires on
+   * time. When the lifetime is unknown the entry falls back to the cache default.
    */
   private void cacheCommercetoolToken(String tenant, String token, Long expiresInSeconds) {
     if (expiresInSeconds == null || expiresInSeconds <= 0) {

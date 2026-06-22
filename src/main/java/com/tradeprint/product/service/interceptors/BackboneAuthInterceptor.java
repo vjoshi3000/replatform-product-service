@@ -35,11 +35,10 @@ import org.springframework.stereotype.Service;
 @Service
 public class BackboneAuthInterceptor implements Interceptor {
 
-
   /**
    * Safety margin (in seconds) subtracted from the token's reported {@code expires_in} so the
-   * cached token is refreshed slightly before it actually expires, covering clock skew and
-   * requests already in flight when expiry is reached.
+   * cached token is refreshed slightly before it actually expires, covering clock skew and requests
+   * already in flight when expiry is reached.
    */
   private static final long TOKEN_EXPIRY_BUFFER_SECONDS = 300;
 

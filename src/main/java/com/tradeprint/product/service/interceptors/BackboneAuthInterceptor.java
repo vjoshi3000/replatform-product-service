@@ -34,6 +34,15 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class BackboneAuthInterceptor implements Interceptor {
+
+
+  /**
+   * Safety margin (in seconds) subtracted from the token's reported {@code expires_in} so the
+   * cached token is refreshed slightly before it actually expires, covering clock skew and
+   * requests already in flight when expiry is reached.
+   */
+  private static final long TOKEN_EXPIRY_BUFFER_SECONDS = 300;
+
   private final Cache<String, String> tenantBackboneTokenCache;
   private final TenantConfigurationService tenantConfigurationService;
 
@@ -92,12 +101,13 @@ public class BackboneAuthInterceptor implements Interceptor {
         response.code() == HttpURLConnection.HTTP_UNAUTHORIZED
             || response.code() == HttpURLConnection.HTTP_FORBIDDEN;
     if (unauthorized) {
-      getNewOAuthToken(tenant);
+      String refreshedToken = getNewOAuthToken(tenant);
       Request modifiedRequest =
-          request
+          newRequest
               .newBuilder()
-              .addHeader(AUTHORIZATION, AUTHORIZATION_BEARER_PREFIX + backboneToken)
+              .header(AUTHORIZATION, AUTHORIZATION_BEARER_PREFIX + refreshedToken)
               .build();
+      response.close();
       response = chain.proceed(modifiedRequest);
     }
 
@@ -108,8 +118,28 @@ public class BackboneAuthInterceptor implements Interceptor {
     CimpressAuthToken response =
         cimpressOauthService.getCimpressAuthToken(createOAuthTokenRequest(tenant)).execute().body();
     String cimpressAccessAuthToken = response.getAccessToken();
-    tenantBackboneTokenCache.put(tenant, cimpressAccessAuthToken);
+    cacheBackboneToken(tenant, cimpressAccessAuthToken, response.getExpiresIn());
     return cimpressAccessAuthToken;
+  }
+
+  /**
+   * Caches the backbone token with an expiry derived from the token's own {@code expires_in} (minus
+   * a safety buffer) rather than a fixed TTL. The cache's {@code expireAfterWrite} still acts as an
+   * upper bound, so a longer-lived token is capped while a shorter-lived one expires on time. When
+   * the lifetime is unknown the entry falls back to the cache default.
+   */
+  private void cacheBackboneToken(String tenant, String token, Long expiresInSeconds) {
+    if (expiresInSeconds == null || expiresInSeconds <= 0) {
+      tenantBackboneTokenCache.put(tenant, token);
+      return;
+    }
+    long ttlMillis = Math.max(0, expiresInSeconds - TOKEN_EXPIRY_BUFFER_SECONDS) * 1000L;
+    tenantBackboneTokenCache.invoke(
+        tenant,
+        entry -> {
+          entry.setValue(token).setExpiryTime(entry.getStartTime() + ttlMillis);
+          return null;
+        });
   }
 
   private JsonNode createOAuthTokenRequest(String tenant) {

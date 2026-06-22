@@ -18,4 +18,5 @@ public class AuthConstant {
   public static final String CLIENT_CREDENTIALS = "client_credentials";
   public static final String X_SITEMAP_SECRET = "x-sitemap-secret";
   public static final String LOB = "lob";
+  public static final String CORE_SERVICE_BASE_URL = "https://prod.core-services.tradeprint.co.uk";
 }

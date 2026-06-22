@@ -3,6 +3,7 @@ package com.tradeprint.product.service.services.auth;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.tradeprint.product.service.clients.retrofit.CoreServiceAuthClient;
+import com.tradeprint.product.service.constant.AuthConstant;
 import com.tradeprint.product.service.models.auth.CoreServiceLoginResponse;
 import com.tradeprint.product.service.utils.aws.AwsSecretManager;
 import java.io.IOException;
@@ -57,7 +58,9 @@ public class CoreServiceAuthService {
         coreServiceAuthClient.login(loginRequest).execute();
 
     if (response.isSuccessful() && response.body() != null) {
-      return response.body();
+      CoreServiceLoginResponse loginResponse = response.body();
+      loginResponse.setBaseUrl(AuthConstant.CORE_SERVICE_BASE_URL);
+      return loginResponse;
     }
 
     String errorMsg =

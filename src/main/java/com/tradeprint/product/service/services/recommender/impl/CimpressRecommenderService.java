@@ -305,7 +305,8 @@ public class CimpressRecommenderService implements RecommenderService {
     if (callout == null) return null;
     JSONArray items = callout.optJSONArray(ITEMS);
     if (items == null || items.isEmpty()) return null;
-    JSONObject firstItem = items.getJSONObject(0);
+    JSONObject firstItem = items.optJSONObject(0);
+    if (firstItem == null) return null;
     return CalloutBadge.builder()
         .name(firstItem.optString(NAME))
         .badgeText(firstItem.optString(BADGE_TEXT))

@@ -3,6 +3,7 @@ package com.tradeprint.product.service.services.contentful;
 import static com.tradeprint.product.service.constant.ContentfulConstant.ATTRIBUTE_CONTENT_TYPE;
 import static com.tradeprint.product.service.constant.ContentfulConstant.ATTRIBUTE_VALUE_CONTENT_TYPE;
 import static com.tradeprint.product.service.constant.ContentfulConstant.CATEGORY_PAGE_CONTENT_TYPE;
+import static com.tradeprint.product.service.constant.ContentfulConstant.HIDDEN_FIELD;
 import static com.tradeprint.product.service.constant.ContentfulConstant.LOCALE_EN_GB;
 import static com.tradeprint.product.service.constant.ContentfulConstant.PRODUCT_CONTENT_TYPE;
 import static com.tradeprint.product.service.constant.ContentfulConstant.PRODUCT_PAGE_CONTENT_TYPE;
@@ -2072,6 +2073,7 @@ public class ContentfulService {
     CMAEntry attrEntry = new CMAEntry();
     attrEntry.setField("attributeName", LOCALE_EN_GB, attribute.getLabel().get("en"));
     attrEntry.setField("attributeCategory", LOCALE_EN_GB, getAttributeType(attribute.getName()));
+    attrEntry.setField(HIDDEN_FIELD, LOCALE_EN_GB, true);
     if (isPPAGAttribute(attribute)) {
       attrEntry.setField("attributeType", LOCALE_EN_GB, "Input Box");
       attrEntry.setField("defaultSelection", LOCALE_EN_GB, 0);

@@ -12,6 +12,7 @@ public class ContentfulConstant {
   public static final String CATEGORY_PAGE_RESPONSE_KEY = "CategoryPage";
   public static final String ATTRIBUTE_CONTENT_TYPE = "attribute";
   public static final String ATTRIBUTE_VALUE_CONTENT_TYPE = "attributeValue";
+  public static final String HIDDEN_FIELD = "hidden";
 
   public static final String PUBLISHED = "published";
   public static final String SEARCHABLE_CONTENT = "searchableContent";

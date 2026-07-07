@@ -2,6 +2,7 @@ package com.tradeprint.product.service.services;
 
 import static com.tradeprint.product.service.constant.ServiceNames.BACKBONE_SERVICE;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.tradeprint.product.service.clients.retrofit.BackboneClient;
 import com.tradeprint.product.service.exceptions.RetrofitResponseCodeHandler;
 import com.tradeprint.product.service.models.commercetools.CommercetoolsProduct;
@@ -42,13 +43,11 @@ public class BackboneService {
   }
 
   @SneakyThrows
-  public CommercetoolsProduct getExpandedProductSelection(
-      String productKey, String variantId, String tenant) {
-    Call<CommercetoolsProduct> call =
-        (variantId == null || variantId.isBlank())
-            ? backboneClient.getExpandedProduct(productKey, tenant)
-            : backboneClient.getExpandedProduct(productKey, variantId, tenant);
-    Response<CommercetoolsProduct> response = call.execute();
+  public JsonNode getExpandedProductSelection(
+      String productKey, String variantId, Boolean cached, Boolean staged, String tenant) {
+    Call<JsonNode> call =
+        backboneClient.getExpandedProduct(productKey, variantId, cached, staged, tenant);
+    Response<JsonNode> response = call.execute();
     retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
         response,
         BACKBONE_SERVICE,

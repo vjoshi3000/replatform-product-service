@@ -3,10 +3,10 @@ package com.tradeprint.product.service.services.selection;
 import static com.tradeprint.product.service.constant.CommonConstant.FULLY_RESOLVED;
 import static com.tradeprint.product.service.constant.CommonConstant.UNRESOLVED;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.tradeprint.product.service.clients.retrofit.ProductSelectorApiClient;
 import com.tradeprint.product.service.models.commercetools.Category;
-import com.tradeprint.product.service.models.commercetools.CommercetoolsProduct;
-import com.tradeprint.product.service.models.commercetools.CommercetoolsProductData;
 import com.tradeprint.product.service.models.product.selection.ProductSelectorRequest;
 import com.tradeprint.product.service.models.product.selection.ProductSelectorResponse;
 import com.tradeprint.product.service.models.product.selection.ProductSelectorResponse.Attribute;
@@ -14,9 +14,7 @@ import com.tradeprint.product.service.services.BackboneService;
 import com.tradeprint.product.service.services.CategoryService;
 import java.io.IOException;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -69,10 +67,10 @@ public class ProductSelectionService {
     }
   }
 
-  public CommercetoolsProduct expandedProductSelection(
-      String productKey, String variantId, String tenant) {
-    CommercetoolsProduct product =
-        backboneService.getExpandedProductSelection(productKey, variantId, tenant);
+  public JsonNode expandedProductSelection(
+      String productKey, String variantId, Boolean cached, Boolean staged, String tenant) {
+    JsonNode product =
+        backboneService.getExpandedProductSelection(productKey, variantId, cached, staged, tenant);
     String categoryId = extractCategoryId(product);
 
     if (categoryId == null) {
@@ -87,25 +85,23 @@ public class ProductSelectionService {
       return product;
     }
 
-    Map<String, String> categoriesMap = new LinkedHashMap<>();
+    ObjectNode categoriesNode = ((ObjectNode) product).putObject("categories");
     int counter = 1;
     for (Category category : categories) {
-      categoriesMap.put("category" + counter, category.getLocaleName("en"));
+      categoriesNode.put("category" + counter, category.getLocaleName("en"));
       counter++;
     }
-    product.setCategories(categoriesMap);
 
     return product;
   }
 
-  private String extractCategoryId(CommercetoolsProduct product) {
+  private String extractCategoryId(JsonNode product) {
     try {
-      List<CommercetoolsProductData.Category> categories =
-          product.getMasterData().getCurrent().getCategories();
-      if (categories == null || categories.isEmpty()) {
+      JsonNode categories = product.path("masterData").path("current").path("categories");
+      if (!categories.isArray() || categories.isEmpty()) {
         return null;
       }
-      return categories.get(0).getId();
+      return categories.get(0).path("id").asText(null);
     } catch (Exception e) {
       log.error("Error extracting categoryId from expanded response", e);
       return null;

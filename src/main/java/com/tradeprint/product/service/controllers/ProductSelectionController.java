@@ -1,12 +1,14 @@
 package com.tradeprint.product.service.controllers;
 
-import com.tradeprint.product.service.models.commercetools.CommercetoolsProduct;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.tradeprint.product.service.models.product.selection.ProductSelectorRequest;
 import com.tradeprint.product.service.models.product.selection.ProductSelectorResponse;
 import com.tradeprint.product.service.services.selection.ProductSelectionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
@@ -67,7 +69,7 @@ public class ProductSelectionController {
         @ApiResponse(responseCode = "400", description = "Invalid input")
       })
   @GetMapping("/tenants/{tenant}/products/{productKey}/normalized/expanded")
-  public CommercetoolsProduct expandedProductSelection(
+  public JsonNode expandedProductSelection(
       @Parameter(
               description = "Tenant identifier",
               examples = {
@@ -77,8 +79,17 @@ public class ProductSelectionController {
           @PathVariable
           String tenant,
       @PathVariable String productKey,
-      @RequestParam(required = false) String variantId) {
-    log.info("Fetching expanded data for productKey: {} and variantId: {}", productKey, variantId);
-    return productSelectionService.expandedProductSelection(productKey, variantId, tenant);
+      @RequestParam(required = false) String variantId,
+      @RequestParam(required = false) Boolean cached,
+      @RequestParam(required = false) Boolean staged) {
+    log.info(
+        "Fetching expanded data for tenant: {}, productKey: {}, variantId: {}, cached: {}, staged: {}",
+        tenant,
+        productKey,
+        variantId,
+        cached,
+        staged);
+    return productSelectionService.expandedProductSelection(
+        productKey, variantId, cached, staged, tenant);
   }
 }

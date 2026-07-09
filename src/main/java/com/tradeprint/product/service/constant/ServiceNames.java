@@ -9,6 +9,7 @@ public final class ServiceNames {
   public static final String BACKBONE_SERVICE = "Backbone Service";
   public static final String RECOMMENDER_SERVICE = "Recommender Service";
   public static final String PRODUCT_ORCHESTRATION_SERVICE = "Product Orchestration Service";
+  public static final String CIMPRESS_PRODUCT_SERVICE = "Cimpress Product Service";
 
   // Private constructor to prevent instantiation
   private ServiceNames() {}

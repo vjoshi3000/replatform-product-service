@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.tradeprint.product.service.clients.retrofit.BackboneClient;
 import com.tradeprint.product.service.clients.retrofit.CimpressOauthClient;
+import com.tradeprint.product.service.clients.retrofit.CimpressResourceClient;
 import com.tradeprint.product.service.clients.retrofit.CommercetoolsClient;
 import com.tradeprint.product.service.clients.retrofit.CommercetoolsOauthClient;
 import com.tradeprint.product.service.clients.retrofit.ContentfulClient;
@@ -161,6 +162,15 @@ public class RetrofitConfiguration {
       @Value("${product.catalog.url}") String url, CoreAuthInterceptor coreAuthInterceptor) {
     return createRetrofit(url, createHttpClient(coreAuthInterceptor))
         .create(WebsitePricingServiceClient.class);
+  }
+
+  @Bean
+  CimpressResourceClient provideCimpressResourceClient(CoreAuthInterceptor coreAuthInterceptor) {
+    // Retrofit refuses to build without a base url, but this client only ever calls absolute
+    // @Url values taken from upstream responses. The reserved .invalid host makes any
+    // accidental relative call fail at DNS instead of silently hitting a real service.
+    return createRetrofit("https://unused.invalid/", createHttpClient(coreAuthInterceptor))
+        .create(CimpressResourceClient.class);
   }
 
   @Bean

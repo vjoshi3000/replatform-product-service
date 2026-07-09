@@ -18,8 +18,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -94,8 +92,7 @@ public class PriceQuantityListService {
     if (priceResult.getPriceTier() != null) {
       BackboneShippingMethodPricingRequest shippingMethodPricingRequest =
           new BackboneShippingMethodPricingRequest();
-      shippingMethodPricingRequest.setQuantityPriceTier(
-          toQuantityPriceTier(priceResult.getPriceTier()));
+      shippingMethodPricingRequest.setQuantityPriceTier(priceResult.getPriceTier());
       shippingMethodPricingRequest.setProductTypeId(priceResult.getProductTypeId());
       shippingMethodPricingRequest.setFulfillmentLocationId(priceResult.getFulfillerLocation());
       shippingMethodPricingRequest.setRequestDateTime(request.getRequestTime());
@@ -144,48 +141,6 @@ public class PriceQuantityListService {
   private static class CachedInvalidResult {
     private String message;
     private Details details;
-  }
-
-  private Map<String, BackboneShippingMethodPricingRequest.QuantityPriceTierDetail>
-      toQuantityPriceTier(
-          Map<String, BackbonePriceQuantityListResponse.PriceTierDetail> priceTier) {
-    return priceTier.entrySet().stream()
-        .collect(Collectors.toMap(Map.Entry::getKey, e -> toQuantityPriceTierDetail(e.getValue())));
-  }
-
-  private BackboneShippingMethodPricingRequest.QuantityPriceTierDetail toQuantityPriceTierDetail(
-      BackbonePriceQuantityListResponse.PriceTierDetail detail) {
-    return BackboneShippingMethodPricingRequest.QuantityPriceTierDetail.builder()
-        .price(toMoney(detail.getPrice()))
-        .discountedPrice(toMoney(detail.getDiscountedPrice()))
-        .productDiscount(toMoney(detail.getProductDiscount()))
-        .productionHour(detail.getProductionHour())
-        .priceType(detail.getPriceType())
-        .productDiscountId(detail.getProductDiscountId())
-        .extraInfo(toExtraInfo(detail.getExtraInfo()))
-        .ecommerceDiscountInfo(detail.getEcommerceDiscountInfo())
-        .build();
-  }
-
-  private BackboneShippingMethodPricingRequest.Money toMoney(
-      BackbonePriceQuantityListResponse.Money money) {
-    if (money == null) {
-      return null;
-    }
-    return BackboneShippingMethodPricingRequest.Money.builder()
-        .centAmount(money.getCentAmount())
-        .currencyCode(money.getCurrencyCode())
-        .build();
-  }
-
-  private BackboneShippingMethodPricingRequest.ExtraInfo toExtraInfo(
-      BackbonePriceQuantityListResponse.ExtraInfo extraInfo) {
-    if (extraInfo == null) {
-      return null;
-    }
-    return BackboneShippingMethodPricingRequest.ExtraInfo.builder()
-        .expressions(extraInfo.getExpressions())
-        .build();
   }
 
   private String generateHash(List<NameValuePair> variableAttributes) {

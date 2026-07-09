@@ -7,6 +7,10 @@ import com.tradeprint.product.service.clients.retrofit.BackboneClient;
 import com.tradeprint.product.service.exceptions.RetrofitResponseCodeHandler;
 import com.tradeprint.product.service.models.commercetools.CommercetoolsProduct;
 import com.tradeprint.product.service.models.commercetools.CommercetoolsSyncAvailability;
+import com.tradeprint.product.service.models.pricing.BackbonePriceQuantityListResponse;
+import com.tradeprint.product.service.models.pricing.BackboneShippingMethodPricingRequest;
+import com.tradeprint.product.service.models.pricing.PriceQuantityListRequest;
+import com.tradeprint.product.service.models.pricing.PriceQuantityListResponse;
 import lombok.AllArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -52,6 +56,32 @@ public class BackboneService {
         response,
         BACKBONE_SERVICE,
         "Failed to fetch expanded product from backbone by key " + productKey);
+    return response.body();
+  }
+
+  @SneakyThrows
+  public BackbonePriceQuantityListResponse getPriceQuantityList(
+      PriceQuantityListRequest request, String tenant) {
+    Call<BackbonePriceQuantityListResponse> call =
+        backboneClient.getPriceQuantityList(request, tenant);
+    Response<BackbonePriceQuantityListResponse> response = call.execute();
+    retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
+        response,
+        BACKBONE_SERVICE,
+        "Failed to fetch product pricing from backbone by key " + request.getProductKey());
+    return response.body();
+  }
+
+  @SneakyThrows
+  public PriceQuantityListResponse getShippingMethodPricing(
+      BackboneShippingMethodPricingRequest request, String tenant) {
+    Call<PriceQuantityListResponse> call = backboneClient.getShippingMethodPricing(request, tenant);
+    Response<PriceQuantityListResponse> response = call.execute();
+    retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
+        response,
+        BACKBONE_SERVICE,
+        "Failed to fetch shipping method pricing from backbone for product type "
+            + request.getProductTypeId());
     return response.body();
   }
 }

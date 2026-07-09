@@ -47,6 +47,17 @@ public class BackboneService {
   }
 
   @SneakyThrows
+  public JsonNode getProductConfigUrl(String productIdOrKey, JsonNode selection, String tenant) {
+    Response<JsonNode> response =
+        backboneClient.getProductConfigUrl(productIdOrKey, selection, tenant).execute();
+    retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
+        response,
+        BACKBONE_SERVICE,
+        "Failed to fetch config url from backbone for product " + productIdOrKey);
+    return response.body();
+  }
+
+  @SneakyThrows
   public JsonNode getExpandedProductSelection(
       String productKey, String variantId, Boolean cached, Boolean staged, String tenant) {
     Call<JsonNode> call =

@@ -7,6 +7,12 @@ import com.tradeprint.product.service.models.pricing.BackbonePriceQuantityListRe
 import com.tradeprint.product.service.models.pricing.BackboneShippingMethodPricingRequest;
 import com.tradeprint.product.service.models.pricing.PriceQuantityListRequest;
 import com.tradeprint.product.service.models.pricing.PriceQuantityListResponse;
+import com.tradeprint.product.service.models.shipping.CostVerboseRequest;
+import com.tradeprint.product.service.models.shipping.PostCodeZoneResponse;
+import com.tradeprint.product.service.models.shipping.RecalculateArrivalDateResponse;
+import com.tradeprint.product.service.models.shipping.ShipDateRequest;
+import com.tradeprint.product.service.models.shipping.ShippingOptionsResponse;
+import com.tradeprint.product.service.models.shipping.ShippingTaxDraftRequest;
 import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
@@ -45,4 +51,24 @@ public interface BackboneClient {
   @POST("shipping/v1/shippingmethodpricing")
   Call<PriceQuantityListResponse> getShippingMethodPricing(
       @Body BackboneShippingMethodPricingRequest request, @Header("x-tenant") String tenant);
+
+  @POST("pricing/v3/verbose")
+  Call<JsonNode> getPricingVerbose(
+      @Body CostVerboseRequest costVerboseRequest, @Header("x-tenant") String tenant);
+
+  @GET("zone/v1/getzonebyponumber")
+  Call<PostCodeZoneResponse> getZoneByPONumber(
+      @Query("postalcode") String postalCode, @Header("x-tenant") String tenant);
+
+  @POST("shipping/v1/shippingpricewithelgibility")
+  Call<ShippingOptionsResponse> getShippingPriceWithEligibility(
+      @Body ShippingOptionsResponse scoreRequestPayload, @Header("x-tenant") String tenant);
+
+  @POST("shipping/v1/recalculatearrivaldate")
+  Call<RecalculateArrivalDateResponse> recalculateArrivalDate(
+      @Body ShipDateRequest shipDateRequest, @Header("x-tenant") String tenant);
+
+  @POST("tax/v3/shipping/drafts")
+  Call<JsonNode> getShippingTaxDraft(
+      @Body ShippingTaxDraftRequest shippingTaxDraftRequest, @Header("x-tenant") String tenant);
 }

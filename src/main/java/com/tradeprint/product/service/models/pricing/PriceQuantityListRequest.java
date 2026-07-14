@@ -3,6 +3,7 @@ package com.tradeprint.product.service.models.pricing;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.tradeprint.product.service.models.config.NameValuePair;
+import jakarta.validation.constraints.NotBlank;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -18,7 +19,7 @@ import lombok.NoArgsConstructor;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class PriceQuantityListRequest {
 
-  private String currency;
+  @NotBlank private String currency;
   private List<NameValuePair> variableAttributes;
   private String productId;
   private PriceQuantityListAddress address;

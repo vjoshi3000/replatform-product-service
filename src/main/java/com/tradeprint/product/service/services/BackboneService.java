@@ -11,6 +11,12 @@ import com.tradeprint.product.service.models.pricing.BackbonePriceQuantityListRe
 import com.tradeprint.product.service.models.pricing.BackboneShippingMethodPricingRequest;
 import com.tradeprint.product.service.models.pricing.PriceQuantityListRequest;
 import com.tradeprint.product.service.models.pricing.PriceQuantityListResponse;
+import com.tradeprint.product.service.models.shipping.CostVerboseRequest;
+import com.tradeprint.product.service.models.shipping.PostCodeZoneResponse;
+import com.tradeprint.product.service.models.shipping.RecalculateArrivalDateResponse;
+import com.tradeprint.product.service.models.shipping.ShipDateRequest;
+import com.tradeprint.product.service.models.shipping.ShippingOptionsResponse;
+import com.tradeprint.product.service.models.shipping.ShippingTaxDraftRequest;
 import lombok.AllArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -93,6 +99,75 @@ public class BackboneService {
         BACKBONE_SERVICE,
         "Failed to fetch shipping method pricing from backbone for product type "
             + request.getProductTypeId());
+    return response.body();
+  }
+
+  @SneakyThrows
+  public JsonNode getPricingVerbose(
+      String lineItemId, CostVerboseRequest costVerboseRequest, String tenant) {
+    Call<JsonNode> call = backboneClient.getPricingVerbose(costVerboseRequest, tenant);
+    Response<JsonNode> response = call.execute();
+    retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
+        response,
+        BACKBONE_SERVICE,
+        "Failed to fetch pricing verbose from backbone for lineItemId " + lineItemId);
+    return response.body();
+  }
+
+  @SneakyThrows
+  public PostCodeZoneResponse getZoneByPONumber(
+      String lineItemId, String postalCode, String tenant) {
+    Call<PostCodeZoneResponse> call = backboneClient.getZoneByPONumber(postalCode, tenant);
+    Response<PostCodeZoneResponse> response = call.execute();
+    retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
+        response,
+        BACKBONE_SERVICE,
+        "Failed to fetch zone from backbone for lineItemId "
+            + lineItemId
+            + ", postalCode "
+            + postalCode);
+    return response.body();
+  }
+
+  @SneakyThrows
+  public ShippingOptionsResponse getShippingPriceWithEligibility(
+      ShippingOptionsResponse scoreRequestPayload, String tenant) {
+    Call<ShippingOptionsResponse> call =
+        backboneClient.getShippingPriceWithEligibility(scoreRequestPayload, tenant);
+    Response<ShippingOptionsResponse> response = call.execute();
+    retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
+        response,
+        BACKBONE_SERVICE,
+        "Failed to fetch shipping price with eligibility from backbone for cartId "
+            + scoreRequestPayload.getCartId());
+    return response.body();
+  }
+
+  @SneakyThrows
+  public RecalculateArrivalDateResponse recalculateArrivalDate(
+      String lineItemId, String shippingMethod, ShipDateRequest shipDateRequest, String tenant) {
+    Call<RecalculateArrivalDateResponse> call =
+        backboneClient.recalculateArrivalDate(shipDateRequest, tenant);
+    Response<RecalculateArrivalDateResponse> response = call.execute();
+    retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
+        response,
+        BACKBONE_SERVICE,
+        "Failed to recalculate arrival date from backbone for lineItemId "
+            + lineItemId
+            + ", shippingMethod "
+            + shippingMethod);
+    return response.body();
+  }
+
+  @SneakyThrows
+  public JsonNode getShippingTaxDraft(
+      String lineItemId, ShippingTaxDraftRequest shippingTaxDraftRequest, String tenant) {
+    Call<JsonNode> call = backboneClient.getShippingTaxDraft(shippingTaxDraftRequest, tenant);
+    Response<JsonNode> response = call.execute();
+    retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
+        response,
+        BACKBONE_SERVICE,
+        "Failed to fetch shipping tax draft from backbone for lineItemId " + lineItemId);
     return response.body();
   }
 }

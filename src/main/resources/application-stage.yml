@@ -9,6 +9,10 @@ slack:
   base-url: https://hooks.slack.com
   webhook-url: services/T0AH0C7PS/B099XGUKV5E/tcDRUy1BOaVG2T39yh71FriX
 
+designer:
+  artwork:
+    environment: staging
+
 customer:
   base-url: http://stage-backend-customer-service.backend/
 cart:

@@ -15,7 +15,8 @@ public enum ErrorCode {
   UNAUTHORIZED("Unauthorized", 401),
   UNPROCESSABLE_ENTITY("Unprocessable entity", 422),
   FORBIDDEN("Forbidden", 403),
-  TOO_MANY_REQUESTS("TooManyRequests", 429);
+  TOO_MANY_REQUESTS("TooManyRequests", 429),
+  BAD_GATEWAY("BadGateway", 502);
   private final String value;
   private final int code;
 }

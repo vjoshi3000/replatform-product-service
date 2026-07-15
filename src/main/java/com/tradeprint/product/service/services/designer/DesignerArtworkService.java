@@ -204,7 +204,6 @@ public class DesignerArtworkService {
 
   /**
    * Streams the proof PDF to a temp file. The caller is responsible for deleting the returned file.
-   *
    */
   private Path fetchProofPdf(String proofPdfUrl) {
     try {

@@ -46,12 +46,13 @@ cimpress:
       /v3/api-docs,
       /v3/api-docs/**,/health,
       /favicon.ico,
-      /v0/pricing,/v0/tenants/**,/v0/validate/**,/v0/core-service/**,'
+      /v0/pricing,/v0/tenants/**,/v0/validate/**,/v0/core-service/**,/v0/designer/**,'
       ignoredRoutes:
         - /swagger-ui/**
         - /v0/pricing
         - /v0/validate/**
         - /v0/core-service/**
+        - /v0/designer/**
         - /v0/tenants/{tenant}/products/**
         - /v0/tenants/{tenant}/categories/**
         - /v0/tenants/{tenant}/index
@@ -112,9 +113,25 @@ aws:
     replatform-auth-secret: Replatform_Basic_Auth
     core-service-auth-secret: Core_Service_Auth
 
+designer:
+  artwork:
+    bucket: designer-artworks
+    region: '${DESIGNER_ARTWORK_AWS_REGION:eu-west-1}'
+    # Cross-account role in the account owning the bucket/table; empty = use the default
+    # credential chain directly (the service's own identity must then have access).
+    assume-role-arn: '${DESIGNER_ARTWORK_ROLE_ARN:}'
+    # Local-dev only: named AWS profile for the designer clients. Ignored when assume-role-arn
+    # is set; empty = default credential chain.
+    credentials-profile: '${DESIGNER_ARTWORK_AWS_PROFILE:}'
+    dynamo-table: abcProdCoreServicesArtworkDesignerTable
+    expiry-days: 60
+    ttl-days: 90
+    presign-minutes: 15
+
 springdoc:
   swagger-ui:
     syntaxHighlight:
       activated: true
     displayRequestDuration: true
+
   pre-loading-enabled: true

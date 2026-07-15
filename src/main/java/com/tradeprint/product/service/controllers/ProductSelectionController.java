@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.tradeprint.product.service.models.product.selection.ProductSelectorRequest;
 import com.tradeprint.product.service.models.product.selection.ProductSelectorResponse;
 import com.tradeprint.product.service.services.selection.ProductSelectionService;
+import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -66,6 +67,7 @@ public class ProductSelectionController {
         @ApiResponse(responseCode = "500", description = "Server error"),
         @ApiResponse(responseCode = "400", description = "Invalid input")
       })
+  @Hidden
   @GetMapping("/tenants/{tenant}/products/{productKey}/normalized/expanded")
   public JsonNode expandedProductSelection(
       @Parameter(

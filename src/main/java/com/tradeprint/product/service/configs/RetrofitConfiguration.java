@@ -19,6 +19,7 @@ import com.tradeprint.product.service.clients.retrofit.LambdaClient;
 import com.tradeprint.product.service.clients.retrofit.ProductConfigurationClient;
 import com.tradeprint.product.service.clients.retrofit.ProductOrchestrationClient;
 import com.tradeprint.product.service.clients.retrofit.ProductSelectorApiClient;
+import com.tradeprint.product.service.clients.retrofit.ProofPdfClient;
 import com.tradeprint.product.service.clients.retrofit.RecommenderClient;
 import com.tradeprint.product.service.clients.retrofit.SlackApiClient;
 import com.tradeprint.product.service.clients.retrofit.WebsitePricingServiceClient;
@@ -202,6 +203,12 @@ public class RetrofitConfiguration {
       CoreAuthInterceptor coreAuthInterceptor) {
     return createRetrofit(url, createHttpClient(coreAuthInterceptor))
         .create(ProductOrchestrationClient.class);
+  }
+
+  @Bean
+  ProofPdfClient provideProofPdfClient() {
+    return createRetrofit("https://unused.invalid/", createHttpClient())
+        .create(ProofPdfClient.class);
   }
 
   @Bean

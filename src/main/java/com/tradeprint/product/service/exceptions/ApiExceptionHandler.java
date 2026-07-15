@@ -1,5 +1,6 @@
 package com.tradeprint.product.service.exceptions;
 
+import static com.tradeprint.product.service.exceptions.ErrorCode.BAD_GATEWAY;
 import static com.tradeprint.product.service.exceptions.ErrorCode.BAD_REQUEST;
 import static com.tradeprint.product.service.exceptions.ErrorCode.CONFLICT;
 import static com.tradeprint.product.service.exceptions.ErrorCode.FORBIDDEN;
@@ -367,6 +368,9 @@ public class ApiExceptionHandler {
     } else if (errorCode == UNPROCESSABLE_ENTITY || statusCode == 422) {
       exception.setErrorCode(errorCode == null ? UNPROCESSABLE_ENTITY : errorCode);
       return HttpStatus.UNPROCESSABLE_ENTITY;
+    } else if (errorCode == BAD_GATEWAY || statusCode == 502) {
+      exception.setErrorCode(errorCode == null ? BAD_GATEWAY : errorCode);
+      return HttpStatus.BAD_GATEWAY;
     } else if (errorCode == SERVER_ERROR || errorCode == UNKNOWN_ERROR || statusCode >= 500) {
       exception.setErrorCode(errorCode == null ? SERVER_ERROR : errorCode);
       return HttpStatus.INTERNAL_SERVER_ERROR;

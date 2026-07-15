@@ -20,10 +20,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Endpoints backing the online designer "save my design and resume later" flow, migrated from the
- * legacy Magnolia /tp-router/designer endpoints.
- */
 @Tag(name = "Designer Artwork")
 @RestController
 @RequestMapping("/v0/designer")

@@ -21,8 +21,7 @@ import software.amazon.awssdk.services.sts.auth.StsAssumeRoleCredentialsProvider
  * <p>The artwork bucket and DynamoDB table live in the legacy account/region, not this service's
  * home account, so these clients take their region from {@link DesignerArtworkProperties} and their
  * credentials from (in priority order) an assumed cross-account role, a named local profile, or the
- * default provider chain. Other AWS clients in this service (e.g. Secrets Manager) are unaffected
- * and keep using the default chain in the home account.
+ * default provider chain.
  */
 @Configuration
 public class AwsClientConfig {

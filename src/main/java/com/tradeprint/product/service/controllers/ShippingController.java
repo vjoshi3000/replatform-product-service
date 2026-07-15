@@ -1,7 +1,7 @@
 package com.tradeprint.product.service.controllers;
 
+import com.tradeprint.product.service.models.shipping.ShippingOptionsPayload;
 import com.tradeprint.product.service.models.shipping.ShippingOptionsRequest;
-import com.tradeprint.product.service.models.shipping.ShippingOptionsResponse;
 import com.tradeprint.product.service.services.shipping.ShippingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -39,7 +39,7 @@ public class ShippingController {
         @ApiResponse(responseCode = "400", description = "Invalid input")
       })
   @PostMapping("tenants/{tenant}/get-shipping-options")
-  public ResponseEntity<ShippingOptionsResponse> getShippingOptions(
+  public ResponseEntity<ShippingOptionsPayload> getShippingOptions(
       @Parameter(
               description = "Tenant identifier",
               examples = {
@@ -50,8 +50,7 @@ public class ShippingController {
           String tenant,
       @Valid @RequestBody ShippingOptionsRequest shippingOptionsRequest) {
 
-    log.info("Processing get-shipping-options request");
-    ShippingOptionsResponse response =
+    ShippingOptionsPayload response =
         shippingService.getShippingOptions(shippingOptionsRequest, tenant);
     return ResponseEntity.status(HttpStatus.OK).body(response);
   }

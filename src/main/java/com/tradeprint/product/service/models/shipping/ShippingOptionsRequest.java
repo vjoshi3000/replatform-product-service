@@ -1,5 +1,8 @@
 package com.tradeprint.product.service.models.shipping;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -11,6 +14,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ShippingOptionsRequest {
-  private String cartId;
-  private List<LineItem> lineItems;
+  @NotBlank private String cartId;
+
+  @Valid @NotEmpty private List<LineItem> lineItems;
 }

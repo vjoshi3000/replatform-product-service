@@ -2,7 +2,7 @@ package com.tradeprint.product.service.services.shipping;
 
 import com.tradeprint.product.service.models.shipping.LineItemScore;
 import com.tradeprint.product.service.models.shipping.ShippingAddress;
-import com.tradeprint.product.service.models.shipping.ShippingOptionsResponse;
+import com.tradeprint.product.service.models.shipping.ShippingOptionsPayload;
 import com.tradeprint.product.service.models.shipping.TaxAddress;
 import com.tradeprint.product.service.models.shipping.VariableAttribute;
 import com.tradeprint.product.service.models.shipping.ZoneScore;
@@ -12,16 +12,15 @@ import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 
 /** Created by atomar on 1/12/2018. */
-public class ShippingJsonRequestBuilder {
+public class ShippingScoreRequestBuilder {
 
   private static final String SCORE_TYPE = "score";
 
-  public static ZoneScore buildScoreShippingPricingZone(
-      String zoneId, String score, ShippingAddress address) {
+  public static ZoneScore buildZoneScore(String zoneId, String score, ShippingAddress address) {
     return ZoneScore.builder().zoneId(zoneId).score(score).address(address).build();
   }
 
-  public static LineItemScore buildScoreShippingPricingLineItem(
+  public static LineItemScore buildLineItemScore(
       String lineItemId,
       String productKey,
       String productTypeId,
@@ -38,16 +37,16 @@ public class ShippingJsonRequestBuilder {
     return builder.build();
   }
 
-  public static ShippingOptionsResponse buildScoreShippingPriceRequest(
+  public static ShippingOptionsPayload buildScoreRequest(
       String cartId, List<LineItemScore> lineItems) {
-    return ShippingOptionsResponse.builder()
+    return ShippingOptionsPayload.builder()
         .type(SCORE_TYPE)
         .cartId(cartId)
         .lineItem(lineItems)
         .build();
   }
 
-  public static Map<String, String> transformVariableAttribute(
+  public static Map<String, String> transformVariableAttributesToMap(
       List<VariableAttribute> variableAttributes) {
     Map<String, String> result = new LinkedHashMap<>();
     if (variableAttributes == null) {

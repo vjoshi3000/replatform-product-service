@@ -7,12 +7,12 @@ import com.tradeprint.product.service.models.shipping.CostVerboseRequest;
 import com.tradeprint.product.service.models.shipping.LineItem;
 import com.tradeprint.product.service.models.shipping.LineItemScore;
 import com.tradeprint.product.service.models.shipping.PostCodeZoneResponse;
-import com.tradeprint.product.service.models.shipping.RecalculateArrivalDateResponse;
 import com.tradeprint.product.service.models.shipping.ShipDateRequest;
+import com.tradeprint.product.service.models.shipping.ShipDateResponse;
 import com.tradeprint.product.service.models.shipping.ShippingAddress;
 import com.tradeprint.product.service.models.shipping.ShippingInfo;
+import com.tradeprint.product.service.models.shipping.ShippingOptionsPayload;
 import com.tradeprint.product.service.models.shipping.ShippingOptionsRequest;
-import com.tradeprint.product.service.models.shipping.ShippingOptionsResponse;
 import com.tradeprint.product.service.models.shipping.ShippingTaxDraftRequest;
 import com.tradeprint.product.service.models.shipping.TaxAddress;
 import com.tradeprint.product.service.models.shipping.VariableAttribute;
@@ -25,10 +25,18 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -41,170 +49,182 @@ public class ShippingOptionsService implements ShippingService {
   private final BackboneService backboneService;
 
   @Override
-  public ShippingOptionsResponse getShippingOptions(ShippingOptionsRequest request, String tenant) {
+  public ShippingOptionsPayload getShippingOptions(ShippingOptionsRequest request, String tenant) {
     log.info("Fetching shipping options for tenant: {}, cartId: {}", tenant, request.getCartId());
 
-    Map<String, String> skuToAttribute = getSkuToAttributeMap();
+    // Shared mutable holder for per-line-item data collected across the calls below,
+    // read back in buildScoreRequestPayload and assembleShippingResponse.
+    Map<String, LineItemEnrichment> enrichmentByLineItemId = initEnrichmentMap(request);
+
     Map<String, CostVerboseRequest> costVerboseRequestMap =
-        buildCostVerbosePayloads(request, skuToAttribute);
-
-    Map<String, JsonNode> costVerboseResponseMap = new HashMap<>();
-    for (Map.Entry<String, CostVerboseRequest> entry : costVerboseRequestMap.entrySet()) {
-      JsonNode verbose =
-          backboneService.getPricingVerbose(entry.getKey(), entry.getValue(), tenant);
-      costVerboseResponseMap.put(entry.getKey(), verbose);
-      log.debug("Cost verbose response for lineItemId {}: {}", entry.getKey(), verbose);
-    }
-
+        buildCostVerbosePayloads(request, getSkuToAttributeMap());
+    callCostVerbose(costVerboseRequestMap, enrichmentByLineItemId, tenant);
     Map<String, String> postalCodeRequestMap = getPostCodes(request);
-    Map<String, String> zoneResponseMap = callPostCodeZone(postalCodeRequestMap, tenant);
+    callPostCodeZone(postalCodeRequestMap, enrichmentByLineItemId, tenant);
+    populateCostVerboseValues(enrichmentByLineItemId);
 
-    final Map<String, String> costVerboseData = evaluateCostVerbose(costVerboseResponseMap);
+    final ShippingOptionsPayload scoreRequestPayload =
+        buildScoreRequestPayload(enrichmentByLineItemId, request);
+    ShippingOptionsPayload shippingPriceResponse =
+        callShippingPriceWithEligibility(scoreRequestPayload, tenant);
 
-    final ShippingOptionsResponse scoreRequestPayload =
-        buildScoreRequestPayload(zoneResponseMap, costVerboseData, request);
-    ShippingOptionsResponse shippingPriceResponse =
-        backboneService.getShippingPriceWithEligibility(scoreRequestPayload, tenant);
+    callShipDate(request, shippingPriceResponse, enrichmentByLineItemId, tenant);
+    callShippingTax(request, shippingPriceResponse, enrichmentByLineItemId, tenant);
 
-    final Map<String, Map<String, String>> shipDateMap =
-        callShipDate(request, shippingPriceResponse, tenant);
-
-    final Map<String, JsonNode> shippingTaxMap =
-        callShippingTax(request, shippingPriceResponse, tenant);
-
-    return assembleShippingResponse(shippingPriceResponse, shippingTaxMap, shipDateMap);
+    return assembleShippingResponse(shippingPriceResponse, enrichmentByLineItemId);
   }
 
-  private ShippingOptionsResponse assembleShippingResponse(
-      ShippingOptionsResponse shippingResponse,
-      Map<String, JsonNode> shippingTaxData,
-      Map<String, Map<String, String>> shipDateData) {
-    log.debug("Assemble Shipping response ... ");
+  // Backbone can return a lineItem entry as null (e.g. for a line item it couldn't
+  // process, such as an invalid cartId) instead of omitting it, so filter defensively.
+  private List<LineItemScore> getLineItemScores(ShippingOptionsPayload shippingResponse) {
     List<LineItemScore> lineItems = shippingResponse.getLineItem();
     if (lineItems == null) {
-      return shippingResponse;
+      return Collections.emptyList();
     }
+    return lineItems.stream().filter(Objects::nonNull).collect(Collectors.toList());
+  }
+
+  // Seeds one entry per line item so later concurrent phases can look up and mutate
+  // an existing entry by lineItemId rather than racing to create one.
+  private Map<String, LineItemEnrichment> initEnrichmentMap(ShippingOptionsRequest request) {
+    Map<String, LineItemEnrichment> enrichmentByLineItemId = new ConcurrentHashMap<>();
+    for (LineItem lineItem : request.getLineItems()) {
+      enrichmentByLineItemId.put(lineItem.getLineItemId(), new LineItemEnrichment());
+    }
+    return enrichmentByLineItemId;
+  }
+
+  private ShippingOptionsPayload assembleShippingResponse(
+      ShippingOptionsPayload shippingResponse,
+      Map<String, LineItemEnrichment> enrichmentByLineItemId) {
+    log.debug("Assembling shipping response");
+    List<LineItemScore> lineItems = getLineItemScores(shippingResponse);
     for (LineItemScore lineItem : lineItems) {
       String lineItemId = lineItem.getLineItemId();
-      List<ZoneScore> zonescore = lineItem.getZonescore();
-      if (zonescore == null) {
+      List<ZoneScore> zoneScores = lineItem.getZonescore();
+      if (zoneScores == null) {
         continue;
       }
-      List<ZoneScore> filteredZonescore =
-          zonescore.stream()
+      List<ZoneScore> filteredZoneScores =
+          zoneScores.stream()
               .filter(zoneScore -> zoneScore.getShippngInfoList() != null)
               .collect(Collectors.toList());
-      JsonNode taxData = shippingTaxData.get(lineItemId);
-      compareAndMergeShippingTax(filteredZonescore, taxData);
-      Map<String, String> shipDate = shipDateData.get(lineItemId);
-      compareAndMergeShipDate(filteredZonescore, shipDate);
-      lineItem.setZonescore(filteredZonescore);
+      LineItemEnrichment enrichment = enrichmentByLineItemId.get(lineItemId);
+      JsonNode taxData = enrichment != null ? enrichment.getTaxData() : null;
+      Map<String, String> shipDates = enrichment != null ? enrichment.getShipDates() : null;
+      mergeShippingTax(filteredZoneScores, taxData);
+      mergeShipDate(filteredZoneScores, shipDates);
+      lineItem.setZonescore(filteredZoneScores);
     }
     return shippingResponse;
   }
 
-  private List<String> getShippingMethodNames(ShippingOptionsResponse shippingResponse) {
-    List<String> shippingMethodNames = new ArrayList<>();
-    List<LineItemScore> lineItems = shippingResponse.getLineItem();
-    if (lineItems == null) {
-      return shippingMethodNames;
-    }
+  private List<String> getShippingMethodNames(ShippingOptionsPayload shippingResponse) {
+    Set<String> shippingMethodNames = new LinkedHashSet<>();
+    List<LineItemScore> lineItems = getLineItemScores(shippingResponse);
     for (LineItemScore lineItemScore : lineItems) {
       List<ZoneScore> zoneScores = lineItemScore.getZonescore();
       if (zoneScores == null) {
         continue;
       }
       for (ZoneScore zoneScore : zoneScores) {
-        List<ShippingInfo> shpInfoList = zoneScore.getShippngInfoList();
-        if (shpInfoList == null) {
+        List<ShippingInfo> shippingInfoList = zoneScore.getShippngInfoList();
+        if (shippingInfoList == null) {
           continue;
         }
-        for (ShippingInfo shpInfo : shpInfoList) {
-          String shippingMethod = shpInfo.getShippingMethod();
-          if (!shippingMethodNames.contains(shippingMethod)) {
-            shippingMethodNames.add(shippingMethod);
-          }
+        for (ShippingInfo shippingInfo : shippingInfoList) {
+          shippingMethodNames.add(shippingInfo.getShippingMethod());
         }
       }
     }
-    return shippingMethodNames;
+    return new ArrayList<>(shippingMethodNames);
   }
 
-  private Map<String, JsonNode> callShippingTax(
+  // Fires one backbone call per line item concurrently, then blocks until all complete.
+  private void callShippingTax(
       ShippingOptionsRequest requestPayload,
-      ShippingOptionsResponse shippingResponse,
+      ShippingOptionsPayload shippingResponse,
+      Map<String, LineItemEnrichment> enrichmentByLineItemId,
       String tenant) {
-    log.debug("Calling Shipping Tax ... ");
-    final Map<String, JsonNode> resultMap = new HashMap<>();
+    log.debug("Calling shipping tax");
     List<String> shippingMethodNames = getShippingMethodNames(shippingResponse);
+    List<CompletableFuture<Void>> futures = new ArrayList<>();
     for (LineItem lineItem : requestPayload.getLineItems()) {
-      String lineItemId = lineItem.getLineItemId();
-      String currency = lineItem.getCurrency();
-      ShippingAddress shipToAddress = lineItem.getShipToAddress();
-      TaxAddress taxAddress =
-          ShippingJsonRequestBuilder.buildTaxAddress(
-              shipToAddress.getPostalCode(), shipToAddress.getCountryCode());
+      futures.add(
+          CompletableFuture.runAsync(
+              () -> {
+                String lineItemId = lineItem.getLineItemId();
+                String currency = lineItem.getCurrency();
+                ShippingAddress shipToAddress = lineItem.getShipToAddress();
+                TaxAddress taxAddress =
+                    ShippingScoreRequestBuilder.buildTaxAddress(
+                        shipToAddress.getPostalCode(), shipToAddress.getCountryCode());
 
-      ShippingTaxDraftRequest taxDraftRequest =
-          ShippingTaxDraftRequest.builder()
-              .currency(currency)
-              .shipToAddress(taxAddress)
-              .shippingMethodNames(shippingMethodNames)
-              .build();
+                ShippingTaxDraftRequest taxDraftRequest =
+                    ShippingTaxDraftRequest.builder()
+                        .currency(currency)
+                        .shipToAddress(taxAddress)
+                        .shippingMethodNames(shippingMethodNames)
+                        .build();
 
-      log.debug("Shipping Tax request : {}", taxDraftRequest);
+                log.debug("Shipping tax request: {}", taxDraftRequest);
 
-      try {
-        JsonNode response =
-            backboneService.getShippingTaxDraft(lineItemId, taxDraftRequest, tenant);
-        resultMap.put(lineItemId, response);
-      } catch (Exception e) {
-        log.error(e.getMessage(), e);
-      }
+                try {
+                  JsonNode response =
+                      backboneService.getShippingTaxDraft(lineItemId, taxDraftRequest, tenant);
+                  enrichmentByLineItemId.get(lineItemId).setTaxData(response);
+                } catch (Exception e) {
+                  log.error("Failed to fetch shipping tax draft for lineItemId {}", lineItemId, e);
+                }
+              }));
     }
-    return resultMap;
+    CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
   }
 
-  private void compareAndMergeShippingTax(List<ZoneScore> zoneScores, JsonNode taxData) {
+  private void mergeShippingTax(List<ZoneScore> zoneScores, JsonNode taxData) {
     if (zoneScores == null || taxData == null || taxData.isNull()) {
       return;
+    }
+    Map<String, JsonNode> taxNodesByShippingMethod = new HashMap<>();
+    for (JsonNode taxNode : taxData) {
+      JsonNode shippingMethodIdNode = taxNode.get("shippingMethodId");
+      if (shippingMethodIdNode == null || shippingMethodIdNode.isNull()) {
+        continue;
+      }
+      taxNodesByShippingMethod.put(shippingMethodIdNode.asText().toLowerCase(), taxNode);
     }
     for (ZoneScore zoneScore : zoneScores) {
       List<ShippingInfo> shippingInfoList = zoneScore.getShippngInfoList();
       if (shippingInfoList == null) {
         continue;
       }
-      for (JsonNode taxNode : taxData) {
-        JsonNode shippingMethodIdNode = taxNode.get("shippingMethodId");
-        if (shippingMethodIdNode == null || shippingMethodIdNode.isNull()) {
+      for (ShippingInfo shippingInfo : shippingInfoList) {
+        String shippingMethod = shippingInfo.getShippingMethod();
+        if (shippingMethod == null) {
           continue;
         }
-        String taxShippingMethod = shippingMethodIdNode.asText();
-        for (ShippingInfo shippingInfo : shippingInfoList) {
-          String shippingMethod = shippingInfo.getShippingMethod();
-          if (shippingMethod == null || !shippingMethod.equalsIgnoreCase(taxShippingMethod)) {
-            continue;
-          }
-          JsonNode taxRateNode = taxNode.get("taxRate");
-          Double shippingPrice = shippingInfo.getShippingPrice();
-          if (taxRateNode == null || taxRateNode.isNull() || shippingPrice == null) {
-            continue;
-          }
-          BigDecimal roundedTaxRate =
-              BigDecimal.valueOf(taxRateNode.asDouble()).setScale(2, RoundingMode.HALF_UP);
-          BigDecimal taxAmount =
-              roundedTaxRate
-                  .multiply(BigDecimal.valueOf(shippingPrice))
-                  .setScale(0, RoundingMode.HALF_UP);
-          shippingInfo.setTaxRate(taxRateNode.asDouble());
-          shippingInfo.setTaxAmount(taxAmount.intValue());
+        JsonNode taxNode = taxNodesByShippingMethod.get(shippingMethod.toLowerCase());
+        if (taxNode == null) {
+          continue;
         }
+        JsonNode taxRateNode = taxNode.get("taxRate");
+        Double shippingPrice = shippingInfo.getShippingPrice();
+        if (taxRateNode == null || taxRateNode.isNull() || shippingPrice == null) {
+          continue;
+        }
+        BigDecimal roundedTaxRate =
+            BigDecimal.valueOf(taxRateNode.asDouble()).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal taxAmount =
+            roundedTaxRate
+                .multiply(BigDecimal.valueOf(shippingPrice))
+                .setScale(0, RoundingMode.HALF_UP);
+        shippingInfo.setTaxRate(taxRateNode.asDouble());
+        shippingInfo.setTaxAmount(taxAmount.intValue());
       }
     }
   }
 
-  private void compareAndMergeShipDate(
-      List<ZoneScore> zoneScores, Map<String, String> shipDateData) {
+  private void mergeShipDate(List<ZoneScore> zoneScores, Map<String, String> shipDateData) {
     if (zoneScores == null || shipDateData == null) {
       return;
     }
@@ -223,31 +243,20 @@ public class ShippingOptionsService implements ShippingService {
     }
   }
 
-  private LineItem getLineItemFromRequest(
-      ShippingOptionsRequest requestPayload, String lineItemId) {
-    return requestPayload.getLineItems().stream()
-        .filter(lineItem -> lineItemId.equals(lineItem.getLineItemId()))
-        .findFirst()
-        .orElse(null);
-  }
-
-  private ShipDateRequest getShipDateCallRequest(
-      ShippingOptionsRequest requestPayload, LineItemScore lineItemScore) {
-    LineItem lineItemFromRequest =
-        getLineItemFromRequest(requestPayload, lineItemScore.getLineItemId());
-
+  private ShipDateRequest buildShipDateRequest(
+      LineItem lineItemFromRequest,
+      Map<String, String> variableAttributes,
+      LineItemScore lineItemScore) {
     ShippingAddress address = null;
-    List<ZoneScore> zonescore = lineItemScore.getZonescore();
-    if (zonescore != null && !zonescore.isEmpty()) {
-      address = zonescore.get(0).getAddress();
+    List<ZoneScore> zoneScores = lineItemScore.getZonescore();
+    if (zoneScores != null && !zoneScores.isEmpty()) {
+      address = zoneScores.get(0).getAddress();
     }
 
     return ShipDateRequest.builder()
         .productKey(lineItemFromRequest.getProductKey())
         .quantity(lineItemFromRequest.getQuantity())
-        .variableAttributes(
-            ShippingJsonRequestBuilder.transformVariableAttribute(
-                lineItemFromRequest.getVariableAttributes()))
+        .variableAttributes(variableAttributes)
         .bufferArtworkServiceHours(lineItemFromRequest.getBufferArtworkServiceHours())
         .bufferProductionHours(lineItemFromRequest.getBufferProductionHours())
         .productionTime(lineItemFromRequest.getProductionTime())
@@ -260,52 +269,66 @@ public class ShippingOptionsService implements ShippingService {
         .build();
   }
 
-  private Map<String, Map<String, String>> callShipDate(
+  // Fires one backbone call per shipping method per line item concurrently (the heaviest
+  // fan-out in this class), then blocks until all complete.
+  private void callShipDate(
       ShippingOptionsRequest requestPayload,
-      ShippingOptionsResponse shippingResponseData,
+      ShippingOptionsPayload shippingResponseData,
+      Map<String, LineItemEnrichment> enrichmentByLineItemId,
       String tenant) {
-    log.debug("Calling ship date recalculation ... ");
-    final Map<String, Map<String, String>> resultMap = new HashMap<>();
-    List<LineItemScore> lineItems = shippingResponseData.getLineItem();
-    if (lineItems == null || lineItems.isEmpty()) {
-      return resultMap;
+    log.debug("Calling ship date recalculation");
+    List<LineItemScore> lineItems = getLineItemScores(shippingResponseData);
+    if (lineItems.isEmpty()) {
+      return;
     }
+    Map<String, LineItem> lineItemsById =
+        requestPayload.getLineItems().stream()
+            .collect(Collectors.toMap(LineItem::getLineItemId, Function.identity()));
+    List<CompletableFuture<Void>> futures = new ArrayList<>();
     for (LineItemScore lineItemScore : lineItems) {
       String lineItemId = lineItemScore.getLineItemId();
       List<ZoneScore> zoneScores = lineItemScore.getZonescore();
       if (zoneScores == null || zoneScores.isEmpty()) {
         continue;
       }
-      List<ShippingInfo> shpInfoList = zoneScores.get(0).getShippngInfoList();
-      if (shpInfoList == null || shpInfoList.isEmpty()) {
+      List<ShippingInfo> shippingInfoList = zoneScores.get(0).getShippngInfoList();
+      if (shippingInfoList == null || shippingInfoList.isEmpty()) {
         continue;
       }
-      Map<String, String> shipDateByMethod = new HashMap<>();
-      for (ShippingInfo shpInfo : shpInfoList) {
-        ShipDateRequest shipDateRequest = getShipDateCallRequest(requestPayload, lineItemScore);
-        String shippingMethod = shpInfo.getShippingMethod();
-        List<String> carrierServiceKey = shpInfo.getCarrierServiceKey();
-        if (carrierServiceKey == null || carrierServiceKey.isEmpty()) {
-          shipDateByMethod.put(shippingMethod, shipDateRequest.getDeliveryDateFromPricing());
-        } else {
-          shipDateRequest.setCarrierServiceKeys(carrierServiceKey);
-          log.debug("RecalculateArrivalDate Request : {}", shipDateRequest);
-          RecalculateArrivalDateResponse response =
-              backboneService.recalculateArrivalDate(
-                  lineItemId, shippingMethod, shipDateRequest, tenant);
-          shipDateByMethod.put(shippingMethod, response.getDate());
-        }
+      LineItem lineItemFromRequest = lineItemsById.get(lineItemId);
+      Map<String, String> variableAttributes =
+          ShippingScoreRequestBuilder.transformVariableAttributesToMap(
+              lineItemFromRequest.getVariableAttributes());
+      Map<String, String> shipDateByMethod = enrichmentByLineItemId.get(lineItemId).getShipDates();
+      for (ShippingInfo shippingInfo : shippingInfoList) {
+        futures.add(
+            CompletableFuture.runAsync(
+                () -> {
+                  ShipDateRequest shipDateRequest =
+                      buildShipDateRequest(lineItemFromRequest, variableAttributes, lineItemScore);
+                  String shippingMethod = shippingInfo.getShippingMethod();
+                  List<String> carrierServiceKeys = shippingInfo.getCarrierServiceKeys();
+                  if (carrierServiceKeys == null || carrierServiceKeys.isEmpty()) {
+                    shipDateByMethod.put(
+                        shippingMethod, shipDateRequest.getDeliveryDateFromPricing());
+                  } else {
+                    shipDateRequest.setCarrierServiceKeys(carrierServiceKeys);
+                    log.debug("Recalculate arrival date request: {}", shipDateRequest);
+                    ShipDateResponse response =
+                        backboneService.recalculateArrivalDate(
+                            lineItemId, shippingMethod, shipDateRequest, tenant);
+                    shipDateByMethod.put(shippingMethod, response.getDate());
+                  }
+                }));
       }
-      resultMap.put(lineItemId, shipDateByMethod);
     }
-    return resultMap;
+    CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
   }
 
-  private ShippingOptionsResponse buildScoreRequestPayload(
-      Map<String, String> zoneData,
-      Map<String, String> costVerboseData,
+  private ShippingOptionsPayload buildScoreRequestPayload(
+      Map<String, LineItemEnrichment> enrichmentByLineItemId,
       ShippingOptionsRequest requestPayload) {
-    log.debug("Building Shipping Request payloads ... ");
+    log.debug("Building shipping request payloads");
     List<LineItem> lineItems = requestPayload.getLineItems();
     String cartId = requestPayload.getCartId();
     List<LineItemScore> lineItemsToAdd = new ArrayList<>();
@@ -315,11 +338,12 @@ public class ShippingOptionsService implements ShippingService {
       ShippingAddress shipToAddress = lineItem.getShipToAddress();
       String fulfillmentLocationId = lineItem.getFulfillmentLocationId();
       String productTypeId = lineItem.getProductTypeId();
+      LineItemEnrichment enrichment = enrichmentByLineItemId.get(lineItemId);
       ZoneScore zoneScore =
-          ShippingJsonRequestBuilder.buildScoreShippingPricingZone(
-              zoneData.get(lineItemId), costVerboseData.get(lineItemId), shipToAddress);
+          ShippingScoreRequestBuilder.buildZoneScore(
+              enrichment.getZone(), enrichment.getCostVerboseValue(), shipToAddress);
       LineItemScore lineItemScore =
-          ShippingJsonRequestBuilder.buildScoreShippingPricingLineItem(
+          ShippingScoreRequestBuilder.buildLineItemScore(
               lineItemId,
               productKey,
               productTypeId,
@@ -327,41 +351,72 @@ public class ShippingOptionsService implements ShippingService {
               Arrays.asList(zoneScore));
       lineItemsToAdd.add(lineItemScore);
     }
-    ShippingOptionsResponse result =
-        ShippingJsonRequestBuilder.buildScoreShippingPriceRequest(cartId, lineItemsToAdd);
-    log.debug("Shipping Request : {}", result);
+    ShippingOptionsPayload result =
+        ShippingScoreRequestBuilder.buildScoreRequest(cartId, lineItemsToAdd);
+    log.debug("Shipping request: {}", result);
     return result;
   }
 
-  private Map<String, String> evaluateCostVerbose(Map<String, JsonNode> costVerboseResponseMap) {
-    log.debug("Evaluating cost verbose payloads");
-    final Map<String, String> resultMap = new HashMap<>();
-    for (Map.Entry<String, JsonNode> entry : costVerboseResponseMap.entrySet()) {
-      JsonNode jsonResponse = entry.getValue();
-      if (jsonResponse != null && jsonResponse.isArray() && !jsonResponse.isEmpty()) {
-        String value = jsonResponse.get(0).path("value").asText(null);
-        if (value != null) {
-          value = String.valueOf(new BigDecimal(value).intValue());
-          resultMap.put(entry.getKey(), value);
-        }
-      }
-
-      // Default value if none exists
-      resultMap.putIfAbsent(entry.getKey(), "1");
-    }
-    return resultMap;
+  private ShippingOptionsPayload callShippingPriceWithEligibility(
+      ShippingOptionsPayload scoreRequestPayload, String tenant) {
+    log.debug("Calling shipping price with eligibility");
+    return backboneService.getShippingPriceWithEligibility(scoreRequestPayload, tenant);
   }
 
-  private Map<String, String> callPostCodeZone(Map<String, String> requestMap, String tenant) {
-    log.debug("Call Postcode to zone asynchronously ... ");
-    final Map<String, String> resultMap = new HashMap<>();
-    for (Map.Entry<String, String> entry : requestMap.entrySet()) {
-      String postalCode = entry.getValue();
-      PostCodeZoneResponse postCodeZoneResponse =
-          backboneService.getZoneByPONumber(entry.getKey(), postalCode, tenant);
-      resultMap.put(entry.getKey(), postCodeZoneResponse.getZone());
+  private void populateCostVerboseValues(Map<String, LineItemEnrichment> enrichmentByLineItemId) {
+    log.debug("Populating cost verbose values");
+    for (LineItemEnrichment enrichment : enrichmentByLineItemId.values()) {
+      JsonNode jsonResponse = enrichment.getCostVerboseResponse();
+      String value = null;
+      if (jsonResponse != null && jsonResponse.isArray() && !jsonResponse.isEmpty()) {
+        String rawValue = jsonResponse.get(0).path("value").asText(null);
+        if (rawValue != null) {
+          value = String.valueOf(new BigDecimal(rawValue).intValue());
+        }
+      }
+      // Default value if none exists
+      enrichment.setCostVerboseValue(value != null ? value : "1");
     }
-    return resultMap;
+  }
+
+  // Fires one backbone call per line item concurrently, then blocks until all complete.
+  private void callCostVerbose(
+      Map<String, CostVerboseRequest> costVerboseRequestMap,
+      Map<String, LineItemEnrichment> enrichmentByLineItemId,
+      String tenant) {
+    log.debug("Fetching cost verbose pricing concurrently");
+    List<CompletableFuture<Void>> futures = new ArrayList<>();
+    for (Map.Entry<String, CostVerboseRequest> entry : costVerboseRequestMap.entrySet()) {
+      futures.add(
+          CompletableFuture.runAsync(
+              () -> {
+                JsonNode verbose =
+                    backboneService.getPricingVerbose(entry.getKey(), entry.getValue(), tenant);
+                enrichmentByLineItemId.get(entry.getKey()).setCostVerboseResponse(verbose);
+                log.debug("Cost verbose response for lineItemId {}: {}", entry.getKey(), verbose);
+              }));
+    }
+    CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+  }
+
+  // Fires one backbone call per line item concurrently, then blocks until all complete.
+  private void callPostCodeZone(
+      Map<String, String> requestMap,
+      Map<String, LineItemEnrichment> enrichmentByLineItemId,
+      String tenant) {
+    log.debug("Fetching zones by postal code concurrently");
+    List<CompletableFuture<Void>> futures = new ArrayList<>();
+    for (Map.Entry<String, String> entry : requestMap.entrySet()) {
+      futures.add(
+          CompletableFuture.runAsync(
+              () -> {
+                String postalCode = entry.getValue();
+                PostCodeZoneResponse postCodeZoneResponse =
+                    backboneService.getZoneByPostalCode(entry.getKey(), postalCode, tenant);
+                enrichmentByLineItemId.get(entry.getKey()).setZone(postCodeZoneResponse.getZone());
+              }));
+    }
+    CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
   }
 
   private Map<String, String> getPostCodes(ShippingOptionsRequest request) {
@@ -385,7 +440,7 @@ public class ShippingOptionsService implements ShippingService {
 
   private Map<String, CostVerboseRequest> buildCostVerbosePayloads(
       ShippingOptionsRequest request, Map<String, String> skuToShippingVerboseAttribute) {
-    log.debug("Building Cost Verbose payloads ... ");
+    log.debug("Building cost verbose payloads");
     final Map<String, CostVerboseRequest> resultMap = new HashMap<>();
     List<LineItem> lineItems = request.getLineItems();
     for (LineItem lineItem : lineItems) {
@@ -405,11 +460,21 @@ public class ShippingOptionsService implements ShippingService {
               mcpSku,
               variableAttributes,
               Collections.singletonList(attribute));
-      if (log.isDebugEnabled()) {
-        log.debug("Cost verbose payload : {}", costVerboseRequest);
-      }
+      log.debug("Cost verbose payload: {}", costVerboseRequest);
       resultMap.put(lineItemId, costVerboseRequest);
     }
     return resultMap;
+  }
+
+  // Per-line-item fields are each written by exactly one concurrent phase (cost verbose,
+  // zone, tax, ship date) and read back later once all phases have joined.
+  @Getter
+  @Setter
+  private static class LineItemEnrichment {
+    private JsonNode costVerboseResponse;
+    private String costVerboseValue;
+    private String zone;
+    private JsonNode taxData;
+    private final Map<String, String> shipDates = new ConcurrentHashMap<>();
   }
 }

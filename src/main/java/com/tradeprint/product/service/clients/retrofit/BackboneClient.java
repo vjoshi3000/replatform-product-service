@@ -9,9 +9,9 @@ import com.tradeprint.product.service.models.pricing.PriceQuantityListRequest;
 import com.tradeprint.product.service.models.pricing.PriceQuantityListResponse;
 import com.tradeprint.product.service.models.shipping.CostVerboseRequest;
 import com.tradeprint.product.service.models.shipping.PostCodeZoneResponse;
-import com.tradeprint.product.service.models.shipping.RecalculateArrivalDateResponse;
 import com.tradeprint.product.service.models.shipping.ShipDateRequest;
-import com.tradeprint.product.service.models.shipping.ShippingOptionsResponse;
+import com.tradeprint.product.service.models.shipping.ShipDateResponse;
+import com.tradeprint.product.service.models.shipping.ShippingOptionsPayload;
 import com.tradeprint.product.service.models.shipping.ShippingTaxDraftRequest;
 import retrofit2.Call;
 import retrofit2.http.Body;
@@ -57,15 +57,15 @@ public interface BackboneClient {
       @Body CostVerboseRequest costVerboseRequest, @Header("x-tenant") String tenant);
 
   @GET("zone/v1/getzonebyponumber")
-  Call<PostCodeZoneResponse> getZoneByPONumber(
+  Call<PostCodeZoneResponse> getZoneByPostalCode(
       @Query("postalcode") String postalCode, @Header("x-tenant") String tenant);
 
   @POST("shipping/v1/shippingpricewithelgibility")
-  Call<ShippingOptionsResponse> getShippingPriceWithEligibility(
-      @Body ShippingOptionsResponse scoreRequestPayload, @Header("x-tenant") String tenant);
+  Call<ShippingOptionsPayload> getShippingPriceWithEligibility(
+      @Body ShippingOptionsPayload scoreRequestPayload, @Header("x-tenant") String tenant);
 
   @POST("shipping/v1/recalculatearrivaldate")
-  Call<RecalculateArrivalDateResponse> recalculateArrivalDate(
+  Call<ShipDateResponse> recalculateArrivalDate(
       @Body ShipDateRequest shipDateRequest, @Header("x-tenant") String tenant);
 
   @POST("tax/v3/shipping/drafts")

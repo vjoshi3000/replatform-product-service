@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class ShippingOptionsResponse {
+public class ShippingOptionsPayload {
   private String type;
   private String cartId;
   private List<LineItemScore> lineItem;

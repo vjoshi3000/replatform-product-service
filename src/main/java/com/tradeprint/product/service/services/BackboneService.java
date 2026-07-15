@@ -13,9 +13,9 @@ import com.tradeprint.product.service.models.pricing.PriceQuantityListRequest;
 import com.tradeprint.product.service.models.pricing.PriceQuantityListResponse;
 import com.tradeprint.product.service.models.shipping.CostVerboseRequest;
 import com.tradeprint.product.service.models.shipping.PostCodeZoneResponse;
-import com.tradeprint.product.service.models.shipping.RecalculateArrivalDateResponse;
 import com.tradeprint.product.service.models.shipping.ShipDateRequest;
-import com.tradeprint.product.service.models.shipping.ShippingOptionsResponse;
+import com.tradeprint.product.service.models.shipping.ShipDateResponse;
+import com.tradeprint.product.service.models.shipping.ShippingOptionsPayload;
 import com.tradeprint.product.service.models.shipping.ShippingTaxDraftRequest;
 import lombok.AllArgsConstructor;
 import lombok.SneakyThrows;
@@ -115,9 +115,9 @@ public class BackboneService {
   }
 
   @SneakyThrows
-  public PostCodeZoneResponse getZoneByPONumber(
+  public PostCodeZoneResponse getZoneByPostalCode(
       String lineItemId, String postalCode, String tenant) {
-    Call<PostCodeZoneResponse> call = backboneClient.getZoneByPONumber(postalCode, tenant);
+    Call<PostCodeZoneResponse> call = backboneClient.getZoneByPostalCode(postalCode, tenant);
     Response<PostCodeZoneResponse> response = call.execute();
     retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
         response,
@@ -130,11 +130,11 @@ public class BackboneService {
   }
 
   @SneakyThrows
-  public ShippingOptionsResponse getShippingPriceWithEligibility(
-      ShippingOptionsResponse scoreRequestPayload, String tenant) {
-    Call<ShippingOptionsResponse> call =
+  public ShippingOptionsPayload getShippingPriceWithEligibility(
+      ShippingOptionsPayload scoreRequestPayload, String tenant) {
+    Call<ShippingOptionsPayload> call =
         backboneClient.getShippingPriceWithEligibility(scoreRequestPayload, tenant);
-    Response<ShippingOptionsResponse> response = call.execute();
+    Response<ShippingOptionsPayload> response = call.execute();
     retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
         response,
         BACKBONE_SERVICE,
@@ -144,11 +144,10 @@ public class BackboneService {
   }
 
   @SneakyThrows
-  public RecalculateArrivalDateResponse recalculateArrivalDate(
+  public ShipDateResponse recalculateArrivalDate(
       String lineItemId, String shippingMethod, ShipDateRequest shipDateRequest, String tenant) {
-    Call<RecalculateArrivalDateResponse> call =
-        backboneClient.recalculateArrivalDate(shipDateRequest, tenant);
-    Response<RecalculateArrivalDateResponse> response = call.execute();
+    Call<ShipDateResponse> call = backboneClient.recalculateArrivalDate(shipDateRequest, tenant);
+    Response<ShipDateResponse> response = call.execute();
     retrofitResponseCodeHandler.throwErrorIfResponseNotOk(
         response,
         BACKBONE_SERVICE,

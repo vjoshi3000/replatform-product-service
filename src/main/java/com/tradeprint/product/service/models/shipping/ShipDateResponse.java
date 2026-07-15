@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class RecalculateArrivalDateResponse {
+public class ShipDateResponse {
   private String date;
   private String timeToLive;
   private String productionStartDate;

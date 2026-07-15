@@ -1,5 +1,6 @@
 package com.tradeprint.product.service.models.shipping;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -15,7 +16,10 @@ public class ShippingInfo {
   private String shippingKey;
   private Double shippingPrice;
   private String promiseArrivalDate;
-  private List<String> carrierServiceKey;
+
+  @JsonProperty("carrierServiceKey")
+  private List<String> carrierServiceKeys;
+
   private Boolean timedDelivery;
   private String currency;
   private Double taxRate;

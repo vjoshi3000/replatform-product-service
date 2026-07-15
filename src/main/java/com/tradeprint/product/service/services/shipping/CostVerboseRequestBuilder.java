@@ -29,12 +29,12 @@ public class CostVerboseRequestBuilder {
 
   private static VariableAttribute buildVariableAttribute(VariableAttribute attribute) {
     return VariableAttribute.builder()
-        .name(stripUnderScoresAndSuffix(attribute.getName()))
+        .name(stripUnderscoresAndSuffix(attribute.getName()))
         .value(attribute.getValue())
         .build();
   }
 
-  private static String stripUnderScoresAndSuffix(String str) {
+  private static String stripUnderscoresAndSuffix(String str) {
     String result = str;
     if (StringUtils.isNotEmpty(result)) {
       result = result.replaceAll("___LOV", "").replaceAll("___LOR", "").replaceAll("_", " ");

@@ -123,7 +123,7 @@ designer:
     # Local-dev only: named AWS profile for the designer clients. Ignored when assume-role-arn
     # is set; empty = default credential chain.
     credentials-profile: '${DESIGNER_ARTWORK_AWS_PROFILE:}'
-    dynamo-table: abcProdCoreServicesArtworkDesignerTable
+    dynamo-table: '${DESIGNER_DYNAMODB_TABLE:arn:aws:dynamodb:eu-west-1:620566843796:table/abcProdCoreServicesArtworkDesignerTable}'
     expiry-days: 60
     ttl-days: 90
     presign-minutes: 15

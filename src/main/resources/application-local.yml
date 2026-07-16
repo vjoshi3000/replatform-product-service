@@ -17,4 +17,6 @@ slack:
 designer:
   artwork:
     environment: qa
+    # Local dev uses the named profile directly; blank the role ARN so it takes effect.
+    assume-role-arn: '${DESIGNER_ARTWORK_ROLE_ARN:}'
     credentials-profile: '${DESIGNER_ARTWORK_AWS_PROFILE:designer-artwork}'

@@ -119,7 +119,7 @@ designer:
     region: '${DESIGNER_ARTWORK_AWS_REGION:eu-west-1}'
     # Cross-account role in the account owning the bucket/table; empty = use the default
     # credential chain directly (the service's own identity must then have access).
-    assume-role-arn: '${DESIGNER_ARTWORK_ROLE_ARN:}'
+    assume-role-arn: '${DESIGNER_ARTWORK_ROLE_ARN:arn:aws:iam::620566843796:role/AWSITcrossAccountAccess}'
     # Local-dev only: named AWS profile for the designer clients. Ignored when assume-role-arn
     # is set; empty = default credential chain.
     credentials-profile: '${DESIGNER_ARTWORK_AWS_PROFILE:}'

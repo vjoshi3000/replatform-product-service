@@ -9,6 +9,10 @@ slack:
   base-url: https://hooks.slack.com
   webhook-url: services/T0AH0C7PS/B08P1PADQ94/URuSTrBmyUN6x6Gx2rM9C50e
 
+designer:
+  artwork:
+    environment: qa
+
 sentry:
   dsn: https://8eb0ff67d2e523d361cb95de2a188579@o4510108730261504.ingest.de.sentry.io/4510561001603152
   send-default-pii: true

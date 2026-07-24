@@ -3,6 +3,8 @@ package com.tradeprint.product.service.services.shipping;
 import static com.tradeprint.product.service.constant.CommonConstant.DEFAULT;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.tradeprint.product.service.exceptions.BusinessException;
+import com.tradeprint.product.service.exceptions.ErrorCode;
 import com.tradeprint.product.service.models.shipping.CostVerboseRequest;
 import com.tradeprint.product.service.models.shipping.LineItem;
 import com.tradeprint.product.service.models.shipping.LineItemScore;
@@ -67,6 +69,10 @@ public class ShippingOptionsService implements ShippingService {
         buildScoreRequestPayload(enrichmentByLineItemId, request);
     ShippingOptionsPayload shippingPriceResponse =
         callShippingPriceWithEligibility(scoreRequestPayload, tenant);
+    if (StringUtils.isNotBlank(shippingPriceResponse.getErrorMsg())) {
+      throw new BusinessException(
+          ErrorCode.UNPROCESSABLE_ENTITY, shippingPriceResponse.getErrorMsg());
+    }
 
     callShipDate(request, shippingPriceResponse, enrichmentByLineItemId, tenant);
     callShippingTax(request, shippingPriceResponse, enrichmentByLineItemId, tenant);
